@@ -90,7 +90,7 @@ function indexColumns(headerRow: unknown[]): ColumnLookup {
  */
 function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowResult {
   //early exit if all cells are blank
-  if (row.every((cell) => cellValue.isBlank(cell))) {
+  if (isEmptyRow(row)) {
     return { kind: "blank" };
   }
 
@@ -152,6 +152,12 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
       rowNumber,
     },
   };
+}
+
+// Set up sheet puts checkboxes down the whole tab, and an unchecked box reads as FALSE,
+// so a row with no text and no ticked box is an empty row, not an unfinished rule.
+function isEmptyRow(row: unknown[]): boolean {
+  return row.every((cell) => cell === false || cellValue.isBlank(cell));
 }
 
 // Blank means "snippet"; an unknown value is reported, and the placeholder returned is never used.

@@ -34,10 +34,28 @@ describe("parseRules", () => {
     expect(errors[0]?.messages).toEqual(['Missing column "Webhook URL".']);
   });
 
-  it("skips blank rows", () => {
-    const values = [...factories.sheet({}), factories.headerRow.map(() => "")];
+  it("skips blank rows, including rows of unticked checkboxes", () => {
+    const blank = factories.ruleRow({ id: "", label: "", webhookUrl: "", secretName: "", enabled: "" });
+    const untickedBoxes = factories.ruleRow({ id: "", label: "", webhookUrl: "", secretName: "", enabled: false, markRead: false });
+    const { rules, errors } = parseRules([...factories.sheet({}), blank, untickedBoxes]);
 
-    expect(parseRules(values).rules).toHaveLength(1);
+    expect(rules).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it("still reports a row with a ticked box and nothing else", () => {
+    const tickedOnly = factories.ruleRow({ id: "", label: "", webhookUrl: "", secretName: "", enabled: true });
+
+    expect(parseRules([factories.headerRow, tickedOnly]).errors).toHaveLength(1);
+  });
+
+  it.each<[unknown, boolean | null]>([
+    ["", null],
+    ["Any", null],
+    ["Yes", true],
+    ["No", false],
+  ])("Has attachment %p → %p", (cell, expected) => {
+    expect(parseRules(factories.sheet({ hasAttachment: cell })).rules[0]?.hasAttachment).toBe(expected);
   });
 
   it("accepts checkbox booleans and TRUE/FALSE text", () => {

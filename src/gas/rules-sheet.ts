@@ -1,7 +1,9 @@
 import { ruleColumns } from "../core";
 import { sheetNames } from "./sheet-names";
 
-const checkboxHeaders: readonly string[] = [ruleColumns.enabled, ruleColumns.hasAttachment, ruleColumns.markRead];
+// Has attachment is a dropdown, not a checkbox: an unchecked box reads as FALSE, which would leave no way to say "either".
+const checkboxHeaders: readonly string[] = [ruleColumns.enabled, ruleColumns.markRead];
+const attachmentChoices = ["Any", "Yes", "No"];
 
 // Null means there is no Rules tab; reading never creates one.
 export function readRuleValues(): unknown[][] | null {
@@ -25,10 +27,17 @@ export function ensureRulesHeader(): void {
   sheet.setFrozenRows(1);
 
   const checkbox = SpreadsheetApp.newDataValidation().requireCheckbox().setAllowInvalid(false).build();
+  const attachmentList = SpreadsheetApp.newDataValidation()
+    .requireValueInList(attachmentChoices, true)
+    .setAllowInvalid(false)
+    .build();
   const dataRows = Math.max(sheet.getMaxRows() - 1, 1);
   headers.forEach((header, position) => {
+    const column = sheet.getRange(2, position + 1, dataRows, 1);
     if (checkboxHeaders.includes(header)) {
-      sheet.getRange(2, position + 1, dataRows, 1).setDataValidation(checkbox);
+      column.setDataValidation(checkbox);
+    } else if (header === ruleColumns.hasAttachment) {
+      column.setDataValidation(attachmentList);
     }
   });
 }

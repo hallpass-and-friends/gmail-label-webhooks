@@ -7,7 +7,6 @@ export const cellValue = {
   optionalNumber,
 } as const;
 
-
 function text(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
@@ -29,7 +28,8 @@ function optionalBoolean(value: unknown): boolean | null | "invalid" {
     return value;
   }
   const normalized = text(value).toLowerCase();
-  if (normalized === "") {
+  // "Any" is the dropdown choice for "no preference", the same as a blank cell.
+  if (normalized === "" || normalized === "any") {
     return null;
   }
   if (normalized === "true" || normalized === "yes") {
@@ -38,7 +38,7 @@ function optionalBoolean(value: unknown): boolean | null | "invalid" {
   if (normalized === "false" || normalized === "no") {
     return false;
   }
-  return "invalid"; //signal the failure in the cell, not as an Error
+  return "invalid";
 }
 
 function optionalNumber(value: unknown): number | null | "invalid" {
@@ -46,6 +46,5 @@ function optionalNumber(value: unknown): number | null | "invalid" {
     return null;
   }
   const result = typeof value === "number" ? value : Number(text(value));
-  return Number.isFinite(result) ? result : "invalid"; //signal the failure in the cell, not as an Error
+  return Number.isFinite(result) ? result : "invalid";
 }
-
