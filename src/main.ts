@@ -1,19 +1,8 @@
-import { buildGreeting } from "./core/greeting";
+import { menuHandlers, onOpen } from "./gas";
 
 declare const global: Record<string, unknown>;
 
-function onOpen(): void {
-  SpreadsheetApp.getUi()
-    .createMenu("Webhook Rules")
-    .addItem("Say hello", "hello")
-    .addToUi();
-}
-
-function hello(): void {
-  const message = buildGreeting(Session.getActiveUser().getEmail());
-  console.log(message);
-  SpreadsheetApp.getActive().toast(message, "Gmail Label Rules");
-}
-
+// Each line becomes a top-level function Apps Script can call (see build.mjs / esbuild-gas-plugin).
 global.onOpen = onOpen;
-global.hello = hello;
+global.validateRules = menuHandlers.validateRules;
+global.setUpSheet = menuHandlers.setUpSheet;

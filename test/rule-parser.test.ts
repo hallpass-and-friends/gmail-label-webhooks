@@ -1,0 +1,113 @@
+import { parseRules } from "../src/core";
+import { factories } from "./support/factories";
+
+describe("parseRules", () => {
+  it("parses a minimal valid rule with defaults", () => {
+    const { rules, errors } = parseRules(factories.sheet({}));
+
+    expect(errors).toEqual([]);
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({
+      id: "work-order-to-jobs",
+      enabled: true,
+      label: "Work Order",
+      fromContains: null,
+      hasAttachment: null,
+      includeBody: "snippet",
+      markRead: false,
+      rowNumber: 2,
+    });
+  });
+
+  it("finds columns by header, regardless of order", () => {
+    const [header, row] = factories.sheet({});
+    const reversed = [[...header].reverse(), [...row].reverse()];
+
+    expect(parseRules(reversed).rules[0]?.id).toBe("work-order-to-jobs");
+  });
+
+  it("reports missing columns instead of guessing", () => {
+    const header = factories.headerRow.filter((name) => name !== "Webhook URL");
+    const { rules, errors } = parseRules([header]);
+
+    expect(rules).toEqual([]);
+    expect(errors[0]?.messages).toEqual(['Missing column "Webhook URL".']);
+  });
+
+  it("skips blank rows", () => {
+    const values = [...factories.sheet({}), factories.headerRow.map(() => "")];
+
+    expect(parseRules(values).rules).toHaveLength(1);
+  });
+
+  it("accepts checkbox booleans and TRUE/FALSE text", () => {
+    const { rules } = parseRules(factories.sheet({ hasAttachment: "FALSE", markRead: true }));
+
+    expect(rules[0]?.hasAttachment).toBe(false);
+    expect(rules[0]?.markRead).toBe(true);
+  });
+
+  it("compiles the subject regex case-insensitively", () => {
+    const pattern = parseRules(factories.sheet({ subjectPattern: "^(Re: )?repair" })).rules[0]?.subjectPattern;
+
+    expect(pattern?.test("REPAIR request")).toBe(true);
+  });
+
+  it("rejects an invalid regex without affecting other rules", () => {
+    const { rules, errors } = parseRules(
+      factories.sheet({ id: "broken", subjectPattern: "(unclosed" }, { id: "still-works" }),
+    );
+
+    expect(rules.map((rule) => rule.id)).toEqual(["still-works"]);
+    expect(errors).toEqual([
+      { rowNumber: 2, ruleId: "broken", messages: ['Subject regex "(unclosed" is not a valid regular expression.'] },
+    ]);
+  });
+
+  it("collects every problem on a row", () => {
+    const { errors } = parseRules(
+      factories.sheet({ id: "Bad ID", label: "", webhookUrl: "http://insecure.example", secretName: "lower" }),
+    );
+
+    expect(errors[0]?.messages).toHaveLength(4);
+  });
+
+  it("rejects a duplicate rule ID and keeps the first", () => {
+    const { rules, errors } = parseRules(factories.sheet({ label: "First" }, { label: "Second" }));
+
+    expect(rules.map((rule) => rule.label)).toEqual(["First"]);
+    expect(errors[0]?.rowNumber).toBe(3);
+  });
+
+  it("parses headers JSON and rejects non-string values", () => {
+    const valid = parseRules(factories.sheet({ headers: '{"X-Source":"gmail"}' }));
+    const invalid = parseRules(factories.sheet({ headers: '{"X-Count":3}' }));
+
+    expect(valid.rules[0]?.headers).toEqual({ "X-Source": "gmail" });
+    expect(invalid.errors).toHaveLength(1);
+  });
+
+  it("rejects an unknown include-body value and a non-positive window", () => {
+    const { errors } = parseRules(factories.sheet({ includeBody: "everything", withinHours: 0 }));
+
+    expect(errors[0]?.messages).toHaveLength(2);
+  });
+
+  it("reports an empty Rules tab", () => {
+    const { rules, errors } = parseRules([]);
+
+    expect(rules).toEqual([]);
+    expect(errors).toEqual([{ rowNumber: 1, ruleId: null, messages: ["The Rules tab is empty."] }]);
+  });
+
+  it.each<[string, boolean]>([
+    ["https://jobs.example.com/hooks/email", true],
+    ["https://hooks.slack.com/services/T000/B000/XXX", true],
+    ["http://jobs.example.com/hooks/email", false],
+    ["https://", false],
+    ["https://localhost/hook", false],
+    ["https://jobs.example.com/has space", false],
+  ])("webhook URL %s → valid: %s", (url, valid) => {
+    expect(parseRules(factories.sheet({ webhookUrl: url })).rules).toHaveLength(valid ? 1 : 0);
+  });
+});

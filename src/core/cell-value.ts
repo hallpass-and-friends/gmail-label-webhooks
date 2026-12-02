@@ -1,0 +1,51 @@
+// Sheet cells arrive as string, number, boolean or Date; these normalize them for the parser.
+export const cellValue = {
+  text,
+  optionalText,
+  isBlank,
+  optionalBoolean,
+  optionalNumber,
+} as const;
+
+
+function text(value: unknown): string {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  return String(value).trim();
+}
+
+function optionalText(value: unknown): string | null {
+  const result = text(value);
+  return result === "" ? null : result;
+}
+
+function isBlank(value: unknown): boolean {
+  return text(value) === "";
+}
+
+function optionalBoolean(value: unknown): boolean | null | "invalid" {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  const normalized = text(value).toLowerCase();
+  if (normalized === "") {
+    return null;
+  }
+  if (normalized === "true" || normalized === "yes") {
+    return true;
+  }
+  if (normalized === "false" || normalized === "no") {
+    return false;
+  }
+  return "invalid"; //signal the failure in the cell, not as an Error
+}
+
+function optionalNumber(value: unknown): number | null | "invalid" {
+  if (isBlank(value)) {
+    return null;
+  }
+  const result = typeof value === "number" ? value : Number(text(value));
+  return Number.isFinite(result) ? result : "invalid"; //signal the failure in the cell, not as an Error
+}
+

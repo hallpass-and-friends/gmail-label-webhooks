@@ -1,0 +1,226 @@
+import { cellValue } from "./cell-value";
+import { ruleColumns, type RuleColumnKey } from "./rule-columns";
+import { bodyInclusions, type BodyInclusion, type IRule, type IRuleError, type IRuleSet } from "./rule-types";
+
+type ColumnIndex = Record<RuleColumnKey, number>;
+
+type RowResult =
+  | { kind: "rule"; rule: IRule }           //success
+  | { kind: "error"; error: IRuleError }    //error
+  | { kind: "blank" };                      //ignore
+
+type ColumnLookup =
+  | { kind: "ok"; index: ColumnIndex }
+  | { kind: "missing"; headers: string[] };
+
+const ruleIdPattern = /^[a-z0-9][a-z0-9-]*$/;   //can only be letters, digits, and dashes
+const secretNamePattern = /^[A-Z][A-Z0-9_]*$/;
+const webhookUrlPattern = /^https:\/\/[^\s/]+\.[^\s]+$/;
+
+export function parseRules(values: unknown[][]): IRuleSet {
+  const [headerRow, ...dataRows] = values;  //extract header
+  if (!headerRow) {
+    return { rules: [], errors: [{ rowNumber: 1, ruleId: null, messages: ["The Rules tab is empty."] }] };
+  }
+
+  const columns = indexColumns(headerRow); 
+  if (columns.kind === "missing") {
+    const messages = columns.headers.map((header) => `Missing column "${header}".`);
+    return { rules: [], errors: [{ rowNumber: 1, ruleId: null, messages }] };
+  }
+
+  const rules: IRule[] = [];
+  const errors: IRuleError[] = [];
+  const seenIds = new Set<string>();  //ensure no duplicate rule ids
+
+  
+  dataRows.forEach((row, offset) => {
+    // Row 1 is the header, so data starts on sheet row 2.
+    const result = parseRow(row, columns.index, offset + 2);
+    if (result.kind === "blank") {
+      return;
+    }
+    if (result.kind === "error") {
+      errors.push(result.error);
+      return;
+    }
+    if (seenIds.has(result.rule.id)) {
+      errors.push({
+        rowNumber: result.rule.rowNumber,
+        ruleId: result.rule.id,
+        messages: [`Rule ID "${result.rule.id}" is used on an earlier row.`],
+      });
+      return;
+    }
+    seenIds.add(result.rule.id);
+    rules.push(result.rule);
+  });
+
+  return { rules, errors };
+}
+
+/**
+ * Maps each rule property with its matching column number.  Users can arrange the columns in any order.  
+ * @param headerRow - the array of "values" from the first row
+ * @returns success (link between the rules and the column number) or failure (list of errors)
+ */
+function indexColumns(headerRow: unknown[]): ColumnLookup {
+  const positions = new Map(headerRow.map((cell, position) => [cellValue.text(cell).toLowerCase(), position]));
+  const index: Partial<ColumnIndex> = {};
+  const missing: string[] = [];
+
+  for (const [key, header] of Object.entries(ruleColumns) as [RuleColumnKey, string][]) {
+    const position = positions.get(header.toLowerCase());
+    if (position === undefined) {
+      missing.push(header);
+    } else {
+      index[key] = position;
+    }
+  }
+
+  return missing.length > 0 ? { kind: "missing", headers: missing } : { kind: "ok", index: index as ColumnIndex };
+}
+
+/**
+ * This is where the actual parsing happens
+ * @param row - array of "values"
+ * @param index - map between column number and the rule property
+ * @param rowNumber - the row number (starts at 2 since header is in 1)
+ * @returns (see RowResult)
+ */
+function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowResult {
+  //early exit if all cells are blank
+  if (row.every((cell) => cellValue.isBlank(cell))) {
+    return { kind: "blank" };
+  }
+
+  const read = (key: RuleColumnKey): unknown => row[index[key]]; //helper f'n to translate from rule property to column number
+  const messages: string[] = [];
+
+  const id = cellValue.text(read("id"));
+  if (!ruleIdPattern.test(id)) {
+    messages.push("Rule ID must use lowercase letters, numbers and dashes (e.g. work-order-to-jobs).");
+  }
+
+  const label = cellValue.text(read("label"));
+  if (label === "") {
+    messages.push("Label is required.");
+  }
+
+  const subjectPattern = parseSubjectPattern(cellValue.optionalText(read("subjectPattern")), messages);
+
+  const webhookUrl = cellValue.text(read("webhookUrl"));
+  if (!webhookUrlPattern.test(webhookUrl)) {
+    messages.push("Webhook URL must be a full https:// address, e.g. https://jobs.example.com/hooks/email.");
+  }
+
+  const secretName = cellValue.text(read("secretName"));
+  if (!secretNamePattern.test(secretName)) {
+    messages.push("Secret name must be uppercase letters, numbers and underscores (e.g. JOBS_SECRET).");
+  }
+
+  const headers = parseHeaders(cellValue.optionalText(read("headers")), messages);
+
+  const includeBody = readBodyInclusion(read("includeBody"), messages);
+
+  const enabled = readBoolean(read("enabled"), "Enabled", messages) ?? false;
+  const hasAttachment = readBoolean(read("hasAttachment"), "Has attachment", messages);
+  const markRead = readBoolean(read("markRead"), "Mark read", messages) ?? false;
+  const withinHours = readPositiveNumber(read("withinHours"), "Within hours", messages);
+
+  if (messages.length > 0) {
+    return { kind: "error", error: { rowNumber, ruleId: id || null, messages } };
+  }
+
+  return {
+    kind: "rule",
+    rule: {
+      id,
+      enabled,
+      label,
+      fromContains: cellValue.optionalText(read("fromContains")),
+      subjectPattern,
+      bodyContains: cellValue.optionalText(read("bodyContains")),
+      hasAttachment,
+      withinHours,
+      webhookUrl,
+      secretName,
+      headers,
+      includeBody,
+      afterSuccessLabel: cellValue.optionalText(read("afterSuccessLabel")),
+      markRead,
+      rowNumber,
+    },
+  };
+}
+
+// Blank means "snippet"; an unknown value is reported, and the placeholder returned is never used.
+function readBodyInclusion(value: unknown, messages: string[]): BodyInclusion {
+  const text = cellValue.text(value).toLowerCase() || "snippet";
+  if (isBodyInclusion(text)) {
+    return text;
+  }
+  messages.push('Include body must be "none", "snippet" or "text".');
+  return "snippet";
+}
+
+function isBodyInclusion(value: string): value is BodyInclusion {
+  return (bodyInclusions as readonly string[]).includes(value);
+}
+
+
+function parseSubjectPattern(source: string | null, messages: string[]): RegExp | null {
+  if (source === null) {
+    return null;
+  }
+  try {
+    // Case-insensitive so the office manager doesn't have to think about capitalization.
+    return new RegExp(source, "i");
+  } catch {
+    messages.push(`Subject regex "${source}" is not a valid regular expression.`);
+    return null;
+  }
+}
+
+function parseHeaders(source: string | null, messages: string[]): Record<string, string> {
+  if (source === null) {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(source);
+    if (isStringRecord(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Fall through to the shared message below.
+  }
+  messages.push('Headers must be a JSON object of text values, e.g. {"X-Source":"gmail"}.');
+  return {};
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === "string")
+  );
+}
+
+function readBoolean(value: unknown, header: string, messages: string[]): boolean | null {
+  const result = cellValue.optionalBoolean(value);
+  if (result === "invalid") {
+    messages.push(`${header} must be a checkbox, TRUE or FALSE.`);
+    return null;
+  }
+  return result;
+}
+
+function readPositiveNumber(value: unknown, header: string, messages: string[]): number | null {
+  const result = cellValue.optionalNumber(value);
+  if (result === "invalid" || (result !== null && result <= 0)) {
+    messages.push(`${header} must be a positive number.`);
+    return null;
+  }
+  return result;
+}
