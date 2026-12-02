@@ -1,0 +1,77 @@
+import vectors from "../../test-vectors.json";
+import { listDeliveries, receiveDelivery } from "../src/receiver";
+import { receiverSetup } from "./support/receiver-setup";
+
+describe("receiveDelivery", () => {
+  it("accepts a signed delivery and stores its record", async () => {
+    const deps = receiverSetup.dependencies();
+    const response = await receiveDelivery(receiverSetup.signedDelivery(), deps);
+    const [record] = await listDeliveries("jobs", null, deps);
+
+    expect(response).toEqual({ status: 200, body: { received: true, duplicate: false } });
+    expect(record).toMatchObject({
+      deliveryId: "18c2f4a9b7e1d203:work-order-to-jobs",
+      endpoint: "jobs",
+      signatureValid: true,
+      duplicate: false,
+      attempt: 1,
+      bodyPreview: null,
+    });
+    expect(record?.payload).toEqual(JSON.parse(vectors.body));
+  });
+
+  it("flags the second arrival of the same delivery ID as a duplicate", async () => {
+    const deps = receiverSetup.dependencies();
+    await receiveDelivery(receiverSetup.signedDelivery(), deps);
+    const second = await receiveDelivery(receiverSetup.signedDelivery(), deps);
+    const records = await listDeliveries("jobs", null, deps);
+
+    expect(second).toEqual({ status: 200, body: { received: true, duplicate: true } });
+    expect(records.map((record) => record.duplicate)).toEqual([true, false]);
+  });
+
+  it("rejects a tampered body with 401, records it, and does not mark the ID as seen", async () => {
+    const deps = receiverSetup.dependencies();
+    const tampered = { ...receiverSetup.signedDelivery(), rawBody: vectors.tamperedBody };
+
+    expect((await receiveDelivery(tampered, deps)).status).toBe(401);
+    expect((await receiveDelivery(receiverSetup.signedDelivery(), deps)).body).toEqual({ received: true, duplicate: false });
+
+    const [, rejected] = await listDeliveries("jobs", null, deps);
+    expect(rejected).toMatchObject({ signatureValid: false, payload: null, bodyPreview: vectors.tamperedBody });
+  });
+
+  it("returns 404 for an endpoint with no secret, and for a malformed endpoint name", async () => {
+    const deps = receiverSetup.dependencies();
+
+    expect((await receiveDelivery(receiverSetup.signedDelivery({ endpoint: "books" }), deps)).status).toBe(404);
+    expect((await receiveDelivery(receiverSetup.signedDelivery({ endpoint: "../jobs" }), deps)).status).toBe(404);
+  });
+
+  it("returns 400 for a signed body that is not JSON, or a missing delivery ID", async () => {
+    const deps = receiverSetup.dependencies();
+
+    expect((await receiveDelivery(receiverSetup.signedDelivery({ rawBody: "not json" }), deps)).status).toBe(400);
+    expect((await receiveDelivery(receiverSetup.signedDelivery({ deliveryIdHeader: null }), deps)).status).toBe(400);
+  });
+});
+
+describe("listDeliveries", () => {
+  it("returns newest first, honoring the limit", async () => {
+    const deps = receiverSetup.dependencies();
+    for (const id of ["a:r", "b:r", "c:r"]) {
+      await receiveDelivery(receiverSetup.signedDelivery({ deliveryIdHeader: id }), deps);
+    }
+
+    const ids = (await listDeliveries("jobs", 2, deps)).map((record) => record.deliveryId);
+    expect(ids).toEqual(["c:r", "b:r"]);
+  });
+
+  it("lists across endpoints when none is given", async () => {
+    const deps = receiverSetup.dependencies();
+    await receiveDelivery(receiverSetup.signedDelivery(), deps);
+    await receiveDelivery(receiverSetup.signedDelivery({ endpoint: "slack" }), deps);
+
+    expect((await listDeliveries(null, null, deps)).map((record) => record.endpoint)).toEqual(["slack", "jobs"]);
+  });
+});

@@ -1,0 +1,20 @@
+{
+  "name": "gmail-label-webhooks-receiver",
+  "private": true,
+  "description": "Minimal webhook receiver on Netlify Functions + Netlify Blobs",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/functions": "^6.1.2"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~6.0.3"
+  }
+}

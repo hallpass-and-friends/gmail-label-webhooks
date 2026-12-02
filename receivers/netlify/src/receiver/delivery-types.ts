@@ -1,0 +1,31 @@
+import type { IBlobService } from "../blobs";
+
+export interface IDeliveryRecord {
+  deliveryId: string;
+  endpoint: string;
+  receivedAt: string;
+  signatureValid: boolean;
+  duplicate: boolean;
+  attempt: number | null;
+  payload: unknown;
+  // Only for rejected deliveries: the start of the body, since it was never parsed.
+  bodyPreview: string | null;
+}
+
+export interface IIncomingDelivery {
+  endpoint: string;
+  rawBody: string;
+  signatureHeader: string | null;
+  deliveryIdHeader: string | null;
+}
+
+export interface IReceiverResponse {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+export interface IReceiverDependencies {
+  blobs: IBlobService;
+  getSecret(endpoint: string): string | null;
+  now(): Date;
+}

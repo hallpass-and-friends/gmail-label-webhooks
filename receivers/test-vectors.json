@@ -1,0 +1,6 @@
+{
+  "secret": "whsec_test_only_not_a_real_secret",
+  "body": "{\"deliveryId\":\"18c2f4a9b7e1d203:work-order-to-jobs\",\"ruleId\":\"work-order-to-jobs\",\"attempt\":1,\"sentAt\":\"2026-12-01T17:42:05Z\",\"message\":{\"id\":\"18c2f4a9b7e1d203\",\"subject\":\"Repair request: leaking water heater\"}}",
+  "signature": "sha256=ca9e7636cd6edd3592ed1f722cc04ed9e8397d66a4021ffe07e7f8131c268d6c",
+  "tamperedBody": "{\"deliveryId\":\"18c2f4a9b7e1d203:work-order-to-jobs\",\"ruleId\":\"work-order-to-jobs\",\"attempt\":1,\"sentAt\":\"2026-12-01T17:42:05Z\",\"message\":{\"id\":\"18c2f4a9b7e1d203\",\"subject\":\"Repair request: flooding water heater\"}}"
+}
