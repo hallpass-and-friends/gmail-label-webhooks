@@ -8,9 +8,10 @@ Copied from the private Hallpass API, where it runs as part of an existing ASP.N
 | --- | --- |
 | `Webhooks/WebhookSignature.cs` | HMAC-SHA256 check with a constant-time compare |
 | `Webhooks/WebhookReceiverService.cs` | Receive and list logic (mirrors `receive-delivery.ts` and `list-deliveries.ts`) |
-| `Webhooks/WebhooksController.cs` | `POST /webhooks/hooks/{endpoint}` and `GET /webhooks/deliveries` |
+| `Webhooks/WebhooksController.cs` | `POST /api/webhooks/hooks/{endpoint}` and `GET /api/webhooks/deliveries` |
 | `Webhooks/WebhookOptions.cs` | Per-endpoint secrets from configuration |
 | `Webhooks/DeliveryModels.cs` | Delivery record and request/response models |
+| `Tests/WebhookSignatureTests.cs` | xUnit tests against the shared `test-vectors.json` |
 
 ## Registration (Program.cs)
 
@@ -22,8 +23,16 @@ builder.Services.AddScoped<IWebhookReceiverService, WebhookReceiverService>();
 
 ## Secrets
 
+One per endpoint, lowercase to match the URL:
+
 ```bash
 dotnet user-secrets set "Webhooks:Secrets:jobs" "<secret>"
+dotnet user-secrets set "Webhooks:Secrets:slack" "<secret>"
+dotnet user-secrets set "Webhooks:Secrets:books" "<secret>"
 ```
 
-In Azure App Service, the same key is the app setting `Webhooks__Secrets__jobs`.
+In Azure App Service, the same keys are app settings named `Webhooks__Secrets__jobs` and so on.
+
+## Running locally
+
+Use the Kestrel launch profile (`https://localhost:5001`), not IIS Express: IIS Express presents its own certificate, which the Node test script won't trust. Base URL for `send-test.mjs`: `https://localhost:5001/api/webhooks`.

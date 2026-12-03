@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hallpass.Webhooks;
 
 [ApiController]
-[Route("webhooks")]
+[Route("api/webhooks")]
 // The HMAC signature is the authentication for these routes; any API-wide auth policy must not apply.
 [AllowAnonymous]
 public sealed class WebhooksController : ControllerBase

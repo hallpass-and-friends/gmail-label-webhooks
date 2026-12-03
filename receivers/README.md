@@ -4,7 +4,7 @@ Two minimal receivers, one in TypeScript (Netlify Functions + Netlify Blobs) and
 
 ## Contract
 
-Paths are relative to each receiver's base URL: the site root on Netlify, `/webhooks` in the .NET API.
+Paths are relative to each receiver's base URL: the site root on Netlify, `/api/webhooks` in the .NET API.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Container / store: `webhook-deliveries`
 
 Never committed. One per endpoint:
 
-- .NET: `Webhooks:Secrets:{endpoint}` (user secrets locally, app settings when deployed)
+- .NET: `Webhooks:Secrets:{endpoint}`, with the endpoint in lowercase as in the URL (user secrets locally, app settings when deployed)
 - Netlify: `WEBHOOK_SECRET_{ENDPOINT}` environment variable (e.g. `WEBHOOK_SECRET_JOBS`)
 
 ## Testing a deployed receiver
@@ -81,7 +81,17 @@ Never committed. One per endpoint:
 WEBHOOK_TEST_SECRET=<the endpoint's secret> node receivers/scripts/send-test.mjs <baseUrl> <endpoint>
 ```
 
-Runs the contract cases (valid, duplicate, tampered, missing signature, signed non-JSON, unknown endpoint) and prints the newest deliveries. Base URLs: `https://<site>.netlify.app` or `https://<api>/webhooks`.
+Runs the contract cases (valid, duplicate, tampered, missing signature, signed non-JSON, unknown endpoint) and prints the newest deliveries. Base URLs: `https://<site>.netlify.app` or `https://<api>/api/webhooks`.
+
+**Local .NET API over HTTPS:** Node does not use the Windows certificate store, so it rejects the ASP.NET Core development certificate. Export the certificate once and point Node at it (never set `NODE_TLS_REJECT_UNAUTHORIZED=0`, which turns off certificate checks entirely):
+
+```powershell
+dotnet dev-certs https --export-path "$env:TEMP\aspnet-dev.pem" --format PEM
+$env:NODE_EXTRA_CA_CERTS = "$env:TEMP\aspnet-dev.pem"
+node receivers/scripts/send-test.mjs https://localhost:5001/api/webhooks jobs
+```
+
+Use `localhost`, not `127.0.0.1`: the development certificate is issued for `localhost`.
 
 ## Test vectors
 
