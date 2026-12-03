@@ -46,6 +46,14 @@ describe("blob service", () => {
     expect(await blobs.listBlobs(container)).toHaveLength(3);
   });
 
+    it("treats the folder as a folder, not a name prefix", async () => {
+    const blobs = setup();
+    await blobs.uploadText(container, "a", "text/plain", "deliveries/jobs/one.json");
+    await blobs.uploadText(container, "b", "text/plain", "deliveries/jobs-2/one.json");
+
+    expect((await blobs.listBlobs(container, "deliveries/jobs")).map((dto) => dto.name)).toEqual(["deliveries/jobs/one.json"]);
+  });
+
   it("keeps containers separate", async () => {
     const blobs = setup();
     await blobs.uploadText("one", "x", "text/plain", "a.txt");

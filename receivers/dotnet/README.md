@@ -11,7 +11,6 @@ Copied from the private Hallpass API, where it runs as part of an existing ASP.N
 | `Webhooks/WebhooksController.cs` | `POST /webhooks/hooks/{endpoint}` and `GET /webhooks/deliveries` |
 | `Webhooks/WebhookOptions.cs` | Per-endpoint secrets from configuration |
 | `Webhooks/DeliveryModels.cs` | Delivery record and request/response models |
-| `Tests/WebhookSignatureTests.cs` | xUnit tests against the shared `test-vectors.json` |
 
 ## Registration (Program.cs)
 

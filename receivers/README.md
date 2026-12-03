@@ -4,10 +4,22 @@ Two minimal receivers, one in TypeScript (Netlify Functions + Netlify Blobs) and
 
 ## Contract
 
+Paths are relative to each receiver's base URL: the site root on Netlify, `/webhooks` in the .NET API.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/hooks/{endpoint}` | Receive a delivery. `{endpoint}` selects the secret (`jobs`, `slack`, `books`). |
-| `GET` | `/deliveries?endpoint={endpoint}&limit=20` | Recent deliveries as JSON, newest first. |
+| `POST` | `/hooks/{endpoint}` | Receive a delivery. `{endpoint}` selects the secret. |
+| `GET` | `/deliveries?endpoint={endpoint}&limit=20` | Recent deliveries as JSON, newest first (`limit` 1–100, default 20; omit `endpoint` for all). |
+
+### Endpoint names
+
+An endpoint name is arbitrary: any lowercase letters, numbers and dashes, as long as a secret is configured for it. It does two things: it is the last part of the URL, and it selects which secret verifies the signature. The demo uses three names, one per downstream system of the fictional client, Tidewater Home Services:
+
+| Endpoint | Stands for | Sample rule |
+| --- | --- | --- |
+| `jobs` | Tidewater's job management system | `work-order-to-jobs` |
+| `slack` | Tidewater's Slack | `urgent-to-slack` |
+| `books` | The bookkeeper's n8n | `invoice-to-books` |
 
 ### POST /hooks/{endpoint}
 
@@ -21,7 +33,7 @@ Processing:
 
 1. Read the raw body as UTF-8 text before any JSON parsing; the signature covers those exact bytes.
 2. Verify the signature with a constant-time comparison. This happens before JSON parsing, so an unsigned or tampered body never reaches the parser.
-3. Check `by-id/{deliveryId}` to flag duplicates, then write it if new.
+3. Check `by-id/{deliveryId}.json` to flag duplicates, then write it if new (signed deliveries only).
 4. Store a delivery record (below) whether or not the signature is valid.
 
 Responses:
@@ -54,7 +66,7 @@ Container / store: `webhook-deliveries`
 | Key | Content |
 | --- | --- |
 | `deliveries/{endpoint}/{receivedAt}_{deliveryId}.json` | Delivery record. ISO timestamps sort as text, so a folder listing is in time order. |
-| `by-id/{deliveryId}` | Marker used for duplicate detection. |
+| `by-id/{deliveryId}.json` | Duplicate marker (`{"receivedAt": "…"}`). A `.json` name so Azure's accepted-extension check allows it. Written only for signed deliveries, so a forged request cannot block a real one. |
 
 ## Secrets
 
@@ -62,6 +74,14 @@ Never committed. One per endpoint:
 
 - .NET: `Webhooks:Secrets:{endpoint}` (user secrets locally, app settings when deployed)
 - Netlify: `WEBHOOK_SECRET_{ENDPOINT}` environment variable (e.g. `WEBHOOK_SECRET_JOBS`)
+
+## Testing a deployed receiver
+
+```bash
+WEBHOOK_TEST_SECRET=<the endpoint's secret> node receivers/scripts/send-test.mjs <baseUrl> <endpoint>
+```
+
+Runs the contract cases (valid, duplicate, tampered, missing signature, signed non-JSON, unknown endpoint) and prints the newest deliveries. Base URLs: `https://<site>.netlify.app` or `https://<api>/webhooks`.
 
 ## Test vectors
 
