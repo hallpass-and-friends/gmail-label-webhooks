@@ -4,18 +4,23 @@ import {
   buildWebhookRequest,
   isDue,
   isOwnMessage,
+  logEntries,
   parseRules,
   planNewDeliveries,
   recordAttempt,
   type IDelivery,
+  type ILogEntry,
   type IMessageSnapshot,
   type IRule,
   type IRunSummary,
   type IWebhookRequest,
 } from "../core";
+import { pruneIfDue } from "./daily-pruning";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
 import { findMessage, listLabelMessages, toSnapshot } from "./gmail-source";
 import { sendAll, signBody } from "./http-sender";
+import { appendLogEntries } from "./log-sheet";
+import { notifyFailures } from "./notifications";
 import { readRuleValues } from "./rules-sheet";
 import { getSecret } from "./script-secrets";
 
@@ -97,6 +102,13 @@ function runLocked(now: Date): IRunSummary {
   // 2. Send everything that is due (new deliveries and scheduled retries).
   const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
   const prepared: IPreparedSend[] = [];
+  const log: ILogEntry[] = [];
+  const logChange = (before: IDelivery, after: IDelivery): void => {
+    const entry = logEntries.fromTransition(before, after, snapshots.get(after.messageId)?.subject ?? null, after.updatedAt);
+    if (entry) {
+      log.push(entry);
+    }
+  };
   for (const delivery of deliveries.values()) {
     if (!isDue(delivery, now)) {
       continue;
@@ -108,6 +120,7 @@ function runLocked(now: Date): IRunSummary {
     const result = prepareSend(delivery, rulesById, snapshots, now);
     if (result.kind === "abandoned") {
       deliveries.set(delivery.deliveryId, result.delivery);
+      logChange(delivery, result.delivery);
     } else {
       prepared.push(result.send);
     }
@@ -117,12 +130,15 @@ function runLocked(now: Date): IRunSummary {
   prepared.forEach((send, position) => {
     const updated = recordAttempt(send.delivery, outcomes[position], new Date());
     deliveries.set(updated.deliveryId, updated);
+    logChange(send.delivery, updated);
     if (updated.status === "sent") {
       applyAfterSuccess(updated, send.rule);
     }
   });
 
-  writeDeliveries(sortedByCreation(deliveries));
+  writeDeliveries(pruneIfDue(sortedByCreation(deliveries), now));
+  appendLogEntries(log);
+  notifyFailures(log);
 
   for (const delivery of deliveries.values()) {
     if (delivery.updatedAt.getTime() >= now.getTime()) {

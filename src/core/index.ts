@@ -1,9 +1,12 @@
 export { deliveryColumns } from "./delivery-columns";
 export { deliveryRows } from "./delivery-rows";
 export { abandonDelivery, createDelivery, isDue, recordAttempt, retryDelaysMinutes, reviveDelivery, type DeliveryStatus, type IAttemptOutcome, type IDelivery } from "./delivery-state";
+export { buildFailureEmail, type IFailureEmail } from "./failure-email";
+export { logEntries, logHeaders, type ILogEntry, type LogEvent } from "./log-entry";
 export { matchRules, matchesRule } from "./matcher";
 export type { IAttachmentInfo, IMessageSnapshot } from "./message-types";
 export { isOwnMessage } from "./own-messages";
+export { retention, retentionDays } from "./retention";
 export { formatRetryResult, type IRetryResult } from "./retry-result";
 export { ruleColumns, type RuleColumnKey } from "./rule-columns";
 export { parseRules } from "./rule-parser";

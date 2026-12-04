@@ -1,5 +1,6 @@
-import { parseRules, reviveDelivery, type IRetryResult } from "../core";
+import { logEntries, parseRules, reviveDelivery, type ILogEntry, type IRetryResult } from "../core";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
+import { appendLogEntries } from "./log-sheet";
 import { readRuleValues } from "./rules-sheet";
 import { getSecret } from "./script-secrets";
 
@@ -15,6 +16,7 @@ export function reviveDeadDeliveries(): IRetryResult | null {
     const rulesById = new Map(parseRules(readRuleValues() ?? []).rules.map((rule) => [rule.id, rule]));
     const { deliveries } = readDeliveries();
     const result: IRetryResult = { revived: 0, blocked: 0 };
+    const log: ILogEntry[] = [];
 
     const updated = deliveries.map((delivery) => {
       if (delivery.status !== "dead") {
@@ -26,10 +28,17 @@ export function reviveDeadDeliveries(): IRetryResult | null {
         return delivery;
       }
       result.revived += 1;
-      return reviveDelivery(delivery, now);
+      const revived = reviveDelivery(delivery, now);
+      // The email isn't looked up here, so the Log links it by ID; the delivery's own entries show the subject.
+      const entry = logEntries.fromTransition(delivery, revived, null, now);
+      if (entry) {
+        log.push(entry);
+      }
+      return revived;
     });
 
     writeDeliveries(updated);
+    appendLogEntries(log);
     return result;
   } finally {
     lock.releaseLock();

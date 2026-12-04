@@ -1,5 +1,6 @@
 import { deliveryColumns, type DeliveryColumnKey } from "./delivery-columns";
 import type { DeliveryStatus, IDelivery } from "./delivery-state";
+import { asPlainText } from "./sheet-text";
 
 // The Deliveries tab is written only by the script, so columns are fixed in deliveryColumns order.
 export const deliveryRows = {
@@ -16,8 +17,15 @@ function headers(): string[] {
 }
 
 // Dates stay Date objects so the Sheet shows them as dates; null becomes an empty cell.
+// Last error can hold a receiver's response text, so it is written as plain text.
 function toRow(delivery: IDelivery): unknown[] {
-  return keys.map((key) => delivery[key] ?? "");
+  return keys.map((key) => {
+    const value = delivery[key];
+    if (key === "lastError" && typeof value === "string") {
+      return asPlainText(value);
+    }
+    return value ?? "";
+  });
 }
 
 // Null for a row that isn't a valid delivery (hand-edited or blank); the caller decides what to do with it.

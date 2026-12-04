@@ -1,5 +1,6 @@
 import { formatRetryResult, formatRuleReport, formatRunSummary, parseRules } from "../core";
 import { ensureDeliveriesHeader } from "./deliveries-sheet";
+import { ensureLogHeader } from "./log-sheet";
 import { reviveDeadDeliveries } from "./retry-deliveries";
 import { ensureRulesHeader, readRuleValues } from "./rules-sheet";
 import { runDeliveries } from "./run-deliveries";
@@ -11,7 +12,8 @@ const toastTitle = "Gmail Label Rules";
 export function setUpSheet(): void {
   ensureRulesHeader();
   ensureDeliveriesHeader();
-  SpreadsheetApp.getActive().toast(`${sheetNames.rules} and ${sheetNames.deliveries} tabs are ready.`, toastTitle);
+  ensureLogHeader();
+  SpreadsheetApp.getActive().toast(`${sheetNames.rules}, ${sheetNames.deliveries} and ${sheetNames.log} tabs are ready.`, toastTitle);
 }
 
 export function validateRules(): void {

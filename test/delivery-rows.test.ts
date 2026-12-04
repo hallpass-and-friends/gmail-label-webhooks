@@ -38,4 +38,10 @@ describe("deliveryRows", () => {
 
     expect(deliveryRows.fromRow(row)).toBeNull();
   });
+
+  it("writes an error that starts like a formula as plain text", () => {
+    const failed = recordAttempt(createDelivery("m1:r", "r", "m1", now), { statusCode: 500, error: "=1+1" }, now);
+
+    expect(deliveryRows.toRow(failed)[deliveryRows.headers().indexOf("Last error")]).toBe("'=1+1");
+  });
 });
