@@ -56,6 +56,15 @@ export async function receiveDelivery(incoming: IIncomingDelivery, deps: IReceiv
     bodyPreview: null,
   });
 
+  // A failing follow-up never turns an accepted delivery into an error; the sender would retry for nothing.
+  if (!duplicate && deps.onAccepted) {
+    try {
+      await deps.onAccepted(config, payload);
+    } catch (error) {
+      console.warn(`Follow-up for ${deliveryIdHeader} failed: ${String(error)}`);
+    }
+  }
+
   return { status: 200, body: { received: true, duplicate } };
 }
 

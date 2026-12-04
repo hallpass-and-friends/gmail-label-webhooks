@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Installation check · Gmail Label Rules</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/board.css" />
+  </head>
+  <body>
+    <main class="page" id="board">
+      <header class="masthead">
+        <div>
+          <p class="company" id="label">Gmail Label Rules</p>
+          <h1>Installation check</h1>
+          <p class="about" id="about">
+            See what your test rule has delivered. Enter the endpoint name and view key you were sent; the view key only
+            lets you read deliveries.
+          </p>
+        </div>
+        <div class="status"><span id="updated" aria-live="polite"></span></div>
+      </header>
+
+      <form class="unlock" id="unlock">
+        <label>Endpoint name <input id="endpoint" name="endpoint" autocomplete="off" required /></label>
+        <label>View key <input id="key" name="key" type="password" autocomplete="off" required /></label>
+        <button type="submit">Show deliveries</button>
+        <p class="message" id="message" role="alert"></p>
+      </form>
+
+      <div id="results" hidden>
+        <div class="columns" id="columns" hidden>
+          <section class="column jobs" aria-labelledby="jobs-heading">
+            <h2 id="jobs-heading">Work orders <span class="count">0</span></h2>
+            <div class="slips"></div>
+          </section>
+          <section class="column alerts" aria-labelledby="alerts-heading">
+            <h2 id="alerts-heading">Urgent <span class="count">0</span></h2>
+            <div class="slips"></div>
+          </section>
+          <section class="column books" aria-labelledby="books-heading">
+            <h2 id="books-heading">Bookkeeping <span class="count">0</span></h2>
+            <div class="slips"></div>
+          </section>
+        </div>
+
+        <section class="technical" aria-labelledby="technical-heading">
+          <h2 id="technical-heading">Deliveries</h2>
+          <p>
+            A valid signature means your Script Properties hold the right secret. A rejected row means the secret is
+            wrong or the request was changed on the way.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Received</th>
+                  <th scope="col">Endpoint</th>
+                  <th scope="col">Delivery ID</th>
+                  <th scope="col">Signature</th>
+                  <th scope="col">Duplicate</th>
+                  <th scope="col">Attempt</th>
+                </tr>
+              </thead>
+              <tbody id="deliveries"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/assets/board.js"></script>
+    <script>
+      (function () {
+        const form = document.getElementById("unlock");
+        const endpointInput = document.getElementById("endpoint");
+        const keyInput = document.getElementById("key");
+        const message = document.getElementById("message");
+        const results = document.getElementById("results");
+        const updated = document.getElementById("updated");
+        const refreshMs = 5000;
+        let timer = null;
+        // The view key stays in memory for this tab only; it is never stored or put in the URL.
+        let credentials = null;
+
+        endpointInput.value = new URLSearchParams(location.search).get("endpoint") || "";
+        (endpointInput.value ? keyInput : endpointInput).focus();
+
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
+          credentials = { endpoint: endpointInput.value.trim(), key: keyInput.value.trim() };
+          const ok = await refresh();
+          if (ok) {
+            form.hidden = true;
+            clearInterval(timer);
+            timer = setInterval(refresh, refreshMs);
+          }
+        });
+
+        async function refresh() {
+          try {
+            const response = await fetch("/view", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(credentials),
+              cache: "no-store",
+            });
+            const body = await response.json();
+            if (!response.ok) {
+              message.textContent = "That endpoint name and view key don't match an active check. Check both and try again.";
+              return false;
+            }
+            message.textContent = "";
+            document.getElementById("label").textContent = body.endpoint.label;
+            document.getElementById("about").textContent = body.endpoint.expiresAt
+              ? "This check endpoint stops accepting deliveries on " + DispatchBoard.time(body.endpoint.expiresAt) + ", and its data is then deleted."
+              : "This endpoint does not expire.";
+            document.getElementById("columns").hidden = body.endpoint.kind === "generic";
+            DispatchBoard.renderBoard(document.getElementById("board"), body.board);
+            DispatchBoard.renderDeliveries(document.getElementById("deliveries"), body.deliveries);
+            results.hidden = false;
+            updated.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+            return true;
+          } catch (error) {
+            message.textContent = "Can't reach the receiver. Check your connection and try again.";
+            return false;
+          }
+        }
+      })();
+    </script>
+  </body>
+</html>

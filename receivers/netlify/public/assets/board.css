@@ -1,0 +1,356 @@
+/* Tidewater dispatch board: a cool whiteboard with carbonless work-order slips pinned to it.
+   Slip colors follow the multi-part form a home-repair office would actually use:
+   canary for jobs, pink for urgent calls, goldenrod for the bookkeeper's copy. */
+:root {
+  --board: #e9eef0;
+  --board-edge: #cfd8dc;
+  --ink: #1c2a3a;
+  --ink-soft: #52606d;
+  --canary: #fff3b0;
+  --pink: #ffd9df;
+  --goldenrod: #f5d08a;
+  --marker-red: #b42a23;
+  --replied-green: #23704a;
+  --focus: #1f5fbf;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--ink);
+  font: 400 1rem/1.5 "Barlow", system-ui, sans-serif;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 3px solid var(--ink);
+}
+
+.masthead h1 {
+  margin: 0;
+  font: 700 clamp(2rem, 5vw, 3.25rem) / 1 "Barlow Condensed", "Barlow", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.masthead .company {
+  margin: 0 0 0.25rem;
+  font: 600 1.125rem/1.2 "Barlow Condensed", "Barlow", sans-serif;
+  color: var(--ink-soft);
+}
+
+.masthead .about {
+  margin: 0.5rem 0 0;
+  max-width: 60ch;
+  color: var(--ink-soft);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+button {
+  font: 600 0.9375rem/1 "Barlow", sans-serif;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+}
+
+.column h2 {
+  margin: 0 0 0.75rem;
+  font: 700 1.375rem/1.1 "Barlow Condensed", "Barlow", sans-serif;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.column h2 .count {
+  font: 500 1rem/1 "Barlow", sans-serif;
+  color: var(--ink-soft);
+}
+
+.slips {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.column.jobs .slips {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+/* A slip: perforated top edge, printed field labels, filled-in values. */
+.slip {
+  position: relative;
+  padding: 1rem 1rem 0.9rem;
+  border-top: 2px dashed rgba(28, 42, 58, 0.35);
+  box-shadow: 0 1px 0 var(--board-edge), 0 6px 14px -8px rgba(28, 42, 58, 0.45);
+}
+
+.slip.job {
+  background: var(--canary);
+}
+
+.slip.alert {
+  background: var(--pink);
+}
+
+.slip.books {
+  background: var(--goldenrod);
+}
+
+.slip .number {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.slip h3 {
+  margin: 0.15rem 0 0.6rem;
+  font: 600 1.125rem/1.25 "Barlow", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.slip dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.slip dt {
+  color: var(--ink-soft);
+}
+
+.slip dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.slip .missing {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.slip .open {
+  display: inline-block;
+  margin-top: 0.7rem;
+  font-weight: 600;
+}
+
+/* A preview of the message as Slack would show it, not the raw markup. */
+.slip .slack {
+  margin: 0.7rem 0 0;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border-radius: 6px;
+  font: 400 0.875rem/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.slip .slack p {
+  margin: 0;
+}
+
+.slip .slack .source {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.slip .slack .subject {
+  color: #1264a3;
+}
+
+.slip .slack blockquote {
+  margin: 0.3rem 0 0;
+  padding-left: 0.6rem;
+  border-left: 4px solid #ddd;
+  color: #333;
+}
+
+/* The one stamp on the board: shows a customer has been answered. */
+.slip .footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.slip .footer .open {
+  margin-top: 0;
+}
+
+.stamp {
+  padding: 0.15rem 0.45rem;
+  border: 2px solid var(--replied-green);
+  border-radius: 3px;
+  color: var(--replied-green);
+  font: 700 0.875rem/1.2 "Barlow Condensed", "Barlow", sans-serif;
+  transform: rotate(-4deg);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 2px dashed var(--board-edge);
+  color: var(--ink-soft);
+}
+
+.slip.arrived {
+  animation: arrive 1.6s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    box-shadow: 0 0 0 4px var(--focus), 0 6px 14px -8px rgba(28, 42, 58, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slip.arrived {
+    animation: none;
+  }
+}
+
+.technical {
+  margin-top: 2.5rem;
+}
+
+.technical h2 {
+  font: 700 1.375rem/1.1 "Barlow Condensed", "Barlow", sans-serif;
+  margin: 0 0 0.25rem;
+}
+
+.technical p {
+  margin: 0 0 0.75rem;
+  color: var(--ink-soft);
+  max-width: 70ch;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--board-edge);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--board-edge);
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+  background: #f6f8f9;
+}
+
+td.id {
+  overflow-wrap: anywhere;
+  max-width: 22rem;
+}
+
+.badge {
+  font-weight: 600;
+}
+
+.badge.bad {
+  color: var(--marker-red);
+}
+
+.badge.good {
+  color: var(--replied-green);
+}
+
+.unlock {
+  margin-top: 1.75rem;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 28rem;
+}
+
+.unlock label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.unlock input {
+  font: 400 1rem/1.4 "Barlow", sans-serif;
+  padding: 0.55rem 0.7rem;
+  border: 2px solid var(--ink-soft);
+  border-radius: 4px;
+}
+
+.message {
+  color: var(--marker-red);
+  font-weight: 600;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.unlock button {
+  justify-self: start;
+}

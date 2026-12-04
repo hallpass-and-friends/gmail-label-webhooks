@@ -2,9 +2,106 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Webhook receiver</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dispatch board · Tidewater Home Services (demo)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/board.css" />
   </head>
   <body>
-    <p>Webhook receiver for the Gmail Label Rules demo. Recent deliveries: <a href="/deliveries">/deliveries</a></p>
+    <main class="page" id="board">
+      <header class="masthead">
+        <div>
+          <p class="company">Tidewater Home Services</p>
+          <h1>Dispatch board</h1>
+          <p class="about">
+            A live demo. When the office labels an email in Gmail, a script sends it here as a signed webhook and it
+            becomes a work order, an urgent alert, or a copy for the bookkeeper. Tidewater is a fictional company; the
+            emails come from a demo mailbox.
+          </p>
+        </div>
+        <div class="status">
+          <span id="updated" aria-live="polite">Loading…</span>
+          <button type="button" id="toggle" aria-controls="technical" aria-expanded="false">Show technical view</button>
+        </div>
+      </header>
+
+      <div class="columns">
+        <section class="column jobs" aria-labelledby="jobs-heading">
+          <h2 id="jobs-heading">Work orders <span class="count">0</span></h2>
+          <div class="slips"></div>
+        </section>
+        <section class="column alerts" aria-labelledby="alerts-heading">
+          <h2 id="alerts-heading">Urgent <span class="count">0</span></h2>
+          <div class="slips"></div>
+        </section>
+        <section class="column books" aria-labelledby="books-heading">
+          <h2 id="books-heading">Bookkeeping <span class="count">0</span></h2>
+          <div class="slips"></div>
+        </section>
+      </div>
+
+      <section class="technical" id="technical" hidden aria-labelledby="technical-heading">
+        <h2 id="technical-heading">Technical view</h2>
+        <p>
+          Every delivery the receiver accepted or rejected. Each request is signed with HMAC-SHA256; a tampered body is
+          rejected, and a delivery sent twice is accepted once and flagged as a duplicate.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Received</th>
+                <th scope="col">Endpoint</th>
+                <th scope="col">Delivery ID</th>
+                <th scope="col">Signature</th>
+                <th scope="col">Duplicate</th>
+                <th scope="col">Attempt</th>
+              </tr>
+            </thead>
+            <tbody id="deliveries"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="/assets/board.js"></script>
+    <script>
+      (function () {
+        const root = document.getElementById("board");
+        const updated = document.getElementById("updated");
+        const toggle = document.getElementById("toggle");
+        const technical = document.getElementById("technical");
+        const refreshMs = 5000;
+
+        toggle.addEventListener("click", function () {
+          const show = technical.hidden;
+          technical.hidden = !show;
+          toggle.setAttribute("aria-expanded", String(show));
+          toggle.textContent = show ? "Hide technical view" : "Show technical view";
+          if (show) {
+            refresh();
+          }
+        });
+
+        async function refresh() {
+          try {
+            const board = await (await fetch("/board", { cache: "no-store" })).json();
+            DispatchBoard.renderBoard(root, board);
+            if (!technical.hidden) {
+              const deliveries = await (await fetch("/deliveries?limit=50", { cache: "no-store" })).json();
+              DispatchBoard.renderDeliveries(document.getElementById("deliveries"), deliveries);
+            }
+            updated.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+          } catch (error) {
+            updated.textContent = "Can't reach the receiver; retrying.";
+          }
+        }
+
+        refresh();
+        setInterval(refresh, refreshMs);
+      })();
+    </script>
   </body>
 </html>

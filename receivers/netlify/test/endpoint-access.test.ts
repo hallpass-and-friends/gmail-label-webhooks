@@ -31,6 +31,7 @@ describe("viewEndpoint", () => {
     expect(allowed.status).toBe(200);
     expect(allowed.body).toMatchObject({ endpoint: { name: "acme-check", label: "Acme installation check" } });
     expect(allowed.body.deliveries).toHaveLength(1);
+    expect(allowed.body.board).toEqual({ jobs: [], alerts: [], bookkeeping: [] });
     expect(JSON.stringify(allowed.body)).not.toContain(vectors.secret);
   });
 

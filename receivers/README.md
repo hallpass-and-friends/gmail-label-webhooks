@@ -88,8 +88,13 @@ The view key is read-only and separate from the signing secret, so it can be ema
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/view` | Body `{ "endpoint": "…", "key": "…" }` → that endpoint's recent deliveries. Wrong key, unknown or expired endpoint all answer `401` the same way. |
+| `GET` | `/board` | The public dispatch board's data: public endpoints' deliveries turned into work orders, urgent alerts and bookkeeping copies by endpoint kind. Computed on every request, nothing extra stored. |
+| `POST` | `/view` | Body `{ "endpoint": "…", "key": "…" }` → that endpoint's recent deliveries and its board. Wrong key, unknown or expired endpoint all answer `401` the same way. |
 | `GET` / `POST` / `DELETE` | `/admin/endpoints[/{name}]` | List, create, or delete (with its deliveries). Requires `Authorization: Bearer <ADMIN_TOKEN>`. |
+
+Pages: `index.html` is the public Tidewater dispatch board (with a technical view of raw deliveries); `view.html` is the private installation-check view, which keeps the view key in memory only.
+
+When `SLACK_WEBHOOK_URL` is set, signed first-time deliveries to a **public** `alert` endpoint are also posted to Slack in Slack's own message format. A Slack failure is logged and never fails the delivery.
 
 A scheduled function runs daily: expired endpoints are removed together with their deliveries, and every endpoint keeps 30 days of records.
 

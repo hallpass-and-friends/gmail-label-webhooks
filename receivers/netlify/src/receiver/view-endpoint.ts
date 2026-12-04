@@ -1,3 +1,5 @@
+// Imported from the file, not the board index: the board index imports the receiver, which would make a cycle.
+import { buildBoard } from "../board/build-board";
 import { accessKeys, isActive } from "../endpoints";
 import type { IReceiverDependencies, IReceiverResponse } from "./delivery-types";
 import { listDeliveries } from "./list-deliveries";
@@ -18,11 +20,13 @@ export async function viewEndpoint(name: string, viewKey: string, deps: IReceive
     return { status: 401, body: { error: "Unknown endpoint or wrong view key." } };
   }
 
+  const deliveries = await listDeliveries([config.name], viewLimit, deps);
   return {
     status: 200,
     body: {
       endpoint: { name: config.name, label: config.label, kind: config.kind, expiresAt: config.expiresAt },
-      deliveries: await listDeliveries([config.name], viewLimit, deps),
+      deliveries,
+      board: buildBoard(deliveries, [config]),
     },
   };
 }

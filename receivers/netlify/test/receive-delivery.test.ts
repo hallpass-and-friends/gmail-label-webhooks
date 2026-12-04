@@ -86,3 +86,26 @@ describe("receiveDelivery with expiring endpoints", () => {
     expect((await receiveDelivery(delivery, deps)).status).toBe(404);
   });
 });
+
+
+describe("follow-up after a delivery is accepted", () => {
+  it("runs once for a new delivery, not for its duplicate, and never fails the delivery", async () => {
+    const deps = await receiverSetup.dependencies();
+    const calls: string[] = [];
+    // The failure is the point of this test, so its warning is captured and checked instead of printed.
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    deps.onAccepted = async (endpoint) => {
+      calls.push(endpoint.name);
+      throw new Error("Slack is down");
+    };
+
+    try {
+      expect((await receiveDelivery(receiverSetup.signedDelivery(), deps)).status).toBe(200);
+      expect((await receiveDelivery(receiverSetup.signedDelivery(), deps)).status).toBe(200);
+      expect(calls).toEqual(["jobs"]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Slack is down"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

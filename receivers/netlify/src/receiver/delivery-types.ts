@@ -1,5 +1,5 @@
 import type { IBlobService } from "../blobs";
-import type { IEndpointRegistry } from "../endpoints";
+import type { IEndpointConfig, IEndpointRegistry } from "../endpoints";
 
 export interface IDeliveryRecord {
   deliveryId: string;
@@ -29,4 +29,6 @@ export interface IReceiverDependencies {
   blobs: IBlobService;
   endpoints: IEndpointRegistry;
   now(): Date;
+  // Optional follow-up for a signed, first-time delivery (e.g. forwarding an alert to Slack).
+  onAccepted?(endpoint: IEndpointConfig, payload: unknown): Promise<void>;
 }
