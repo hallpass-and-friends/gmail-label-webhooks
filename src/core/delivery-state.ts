@@ -21,7 +21,8 @@ export interface IAttemptOutcome {
 }
 
 // Minutes to wait after attempt 1, 2, 3, 4 fails; a failure after the last one marks the delivery dead.
-export const retryDelaysMinutes = [1, 5, 15, 60] as const;
+// Starts at 5 because the trigger runs every 5 minutes; a shorter delay would not be honored anyway.
+export const retryDelaysMinutes = [5, 15, 60, 240] as const;
 
 const minuteInMs = 60 * 1000;
 
@@ -59,6 +60,21 @@ export function recordAttempt(delivery: IDelivery, outcome: IAttemptOutcome, now
   }
 
   return { ...base, status: "pending", nextAttemptAt: new Date(now.getTime() + delay * minuteInMs) };
+}
+
+// For deliveries that can't be attempted at all (rule removed or disabled, secret missing, email deleted):
+// marked dead with the reason, without counting an attempt.
+export function abandonDelivery(delivery: IDelivery, reason: string, now: Date): IDelivery {
+  return { ...delivery, status: "dead", nextAttemptAt: null, lastError: reason, updatedAt: now };
+}
+
+// "Retry failed deliveries": a dead delivery becomes pending and due now, with a fresh retry schedule.
+// The last status and error stay visible until the next attempt replaces them.
+export function reviveDelivery(delivery: IDelivery, now: Date): IDelivery {
+  if (delivery.status !== "dead") {
+    return delivery;
+  }
+  return { ...delivery, status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now };
 }
 
 // 4xx means the request itself is wrong (bad secret, unknown endpoint), so retrying can't help,

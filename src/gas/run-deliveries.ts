@@ -1,0 +1,224 @@
+import {
+  abandonDelivery,
+  buildPayload,
+  buildWebhookRequest,
+  isDue,
+  isOwnMessage,
+  parseRules,
+  planNewDeliveries,
+  recordAttempt,
+  type IDelivery,
+  type IMessageSnapshot,
+  type IRule,
+  type IRunSummary,
+  type IWebhookRequest,
+} from "../core";
+import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
+import { findMessage, listLabelMessages, toSnapshot } from "./gmail-source";
+import { sendAll, signBody } from "./http-sender";
+import { readRuleValues } from "./rules-sheet";
+import { getSecret } from "./script-secrets";
+
+const searchWindowHours = 48;
+const maxThreadsPerLabel = 50;
+// Apps Script stops a run at 6 minutes; leave room to write the Deliveries tab.
+const timeBudgetMs = 4.5 * 60 * 1000;
+const hourInMs = 60 * 60 * 1000;
+
+interface IPreparedSend {
+  delivery: IDelivery;
+  rule: IRule;
+  request: IWebhookRequest;
+}
+
+export function runDeliveries(): IRunSummary {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) {
+    return emptySummary(true);
+  }
+  try {
+    return runLocked(new Date());
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function runLocked(now: Date): IRunSummary {
+  const deadline = now.getTime() + timeBudgetMs;
+  const summary = emptySummary(false);
+
+  const { rules, errors } = parseRules(readRuleValues() ?? []);
+  summary.ruleErrors = errors.length;
+  const enabledRules = rules.filter((rule) => rule.enabled);
+
+  const load = readDeliveries();
+  summary.invalidDeliveryRows = load.invalidRows;
+  const deliveries = new Map(load.deliveries.map((delivery) => [delivery.deliveryId, delivery]));
+  const snapshots = new Map<string, IMessageSnapshot>();
+  const ownAddresses = [Session.getEffectiveUser().getEmail(), ...GmailApp.getAliases()];
+
+  // 1. Find new deliveries for each label that an enabled rule watches.
+  for (const [labelKey, labelRules] of groupByLabel(enabledRules)) {
+    if (Date.now() > deadline) {
+      summary.stoppedEarly = true;
+      break;
+    }
+    const since = new Date(now.getTime() - searchWindowHours * hourInMs);
+    const { found, messages } = listLabelMessages(labelRules[0].label, since, maxThreadsPerLabel);
+    if (!found) {
+      summary.missingLabels.push(labelRules[0].label);
+      continue;
+    }
+    for (const { message, threadLabels } of messages) {
+      const messageId = message.getId();
+      // Reading a message's fields costs Gmail calls, so skip messages every rule has already handled.
+      const unhandled = labelRules.filter((rule) => !deliveries.has(`${messageId}:${rule.id}`));
+      if (unhandled.length === 0) {
+        continue;
+      }
+      // Skipped every run rather than recorded, so a future "include own replies" option can still pick them up.
+      if (isOwnMessage(message.getFrom(), ownAddresses)) {
+        summary.ownMessagesSkipped += 1;
+        continue;
+      }
+      const snapshot = snapshots.get(messageId) ?? toSnapshot(message, threadLabels);
+      snapshots.set(messageId, snapshot);
+      for (const delivery of planNewDeliveries(snapshot, unhandled, new Set(deliveries.keys()), now)) {
+        deliveries.set(delivery.deliveryId, delivery);
+        summary.newDeliveries += 1;
+      }
+    }
+  }
+
+  // Record new deliveries before sending: a crash mid-send then leaves a pending row to retry,
+  // and the receiver's duplicate check covers the rare resend.
+  writeDeliveries(sortedByCreation(deliveries));
+
+  // 2. Send everything that is due (new deliveries and scheduled retries).
+  const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
+  const prepared: IPreparedSend[] = [];
+  for (const delivery of deliveries.values()) {
+    if (!isDue(delivery, now)) {
+      continue;
+    }
+    if (Date.now() > deadline) {
+      summary.stoppedEarly = true;
+      break;
+    }
+    const result = prepareSend(delivery, rulesById, snapshots, now);
+    if (result.kind === "abandoned") {
+      deliveries.set(delivery.deliveryId, result.delivery);
+    } else {
+      prepared.push(result.send);
+    }
+  }
+
+  const outcomes = sendAll(prepared.map((send) => send.request));
+  prepared.forEach((send, position) => {
+    const updated = recordAttempt(send.delivery, outcomes[position], new Date());
+    deliveries.set(updated.deliveryId, updated);
+    if (updated.status === "sent") {
+      applyAfterSuccess(updated, send.rule);
+    }
+  });
+
+  writeDeliveries(sortedByCreation(deliveries));
+
+  for (const delivery of deliveries.values()) {
+    if (delivery.updatedAt.getTime() >= now.getTime()) {
+      countStatus(summary, delivery);
+    }
+  }
+  return summary;
+}
+
+type PrepareResult = { kind: "ready"; send: IPreparedSend } | { kind: "abandoned"; delivery: IDelivery };
+
+function prepareSend(
+  delivery: IDelivery,
+  rulesById: ReadonlyMap<string, IRule>,
+  snapshots: Map<string, IMessageSnapshot>,
+  now: Date,
+): PrepareResult {
+  const rule = rulesById.get(delivery.ruleId);
+  if (!rule || !rule.enabled) {
+    return { kind: "abandoned", delivery: abandonDelivery(delivery, "Rule was removed or disabled.", now) };
+  }
+
+  const secret = getSecret(rule.secretName);
+  if (secret === null) {
+    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Script property ${rule.secretName} is not set.`, now) };
+  }
+
+  let snapshot = snapshots.get(delivery.messageId);
+  if (!snapshot) {
+    const found = findMessage(delivery.messageId);
+    if (found === null) {
+      return { kind: "abandoned", delivery: abandonDelivery(delivery, "The email no longer exists.", now) };
+    }
+    snapshot = toSnapshot(found.message, found.threadLabels);
+    snapshots.set(delivery.messageId, snapshot);
+  }
+
+  const payload = buildPayload(snapshot, rule, delivery.attempts + 1, now);
+  const request = buildWebhookRequest(payload, rule, (body) => signBody(body, secret));
+  return { kind: "ready", send: { delivery, rule, request } };
+}
+
+// A failed label or mark-read is logged, never allowed to undo a delivery that already succeeded.
+function applyAfterSuccess(delivery: IDelivery, rule: IRule): void {
+  if (rule.afterSuccessLabel === null && !rule.markRead) {
+    return;
+  }
+  try {
+    const message = GmailApp.getMessageById(delivery.messageId);
+    if (rule.afterSuccessLabel !== null) {
+      const label = GmailApp.getUserLabelByName(rule.afterSuccessLabel) ?? GmailApp.createLabel(rule.afterSuccessLabel);
+      label.addToThread(message.getThread());
+    }
+    if (rule.markRead) {
+      message.markRead();
+    }
+  } catch (error) {
+    console.warn(`After-success actions failed for ${delivery.deliveryId}: ${String(error)}`);
+  }
+}
+
+// Rules are grouped by label ignoring case, matching how the matcher compares labels.
+function groupByLabel(rules: readonly IRule[]): Map<string, IRule[]> {
+  const groups = new Map<string, IRule[]>();
+  for (const rule of rules) {
+    const key = rule.label.toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), rule]);
+  }
+  return groups;
+}
+
+function sortedByCreation(deliveries: ReadonlyMap<string, IDelivery>): IDelivery[] {
+  return [...deliveries.values()].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+function countStatus(summary: IRunSummary, delivery: IDelivery): void {
+  if (delivery.status === "sent") {
+    summary.sent += 1;
+  } else if (delivery.status === "dead") {
+    summary.dead += 1;
+  } else if (delivery.attempts > 0) {
+    summary.retrying += 1;
+  }
+}
+
+function emptySummary(skipped: boolean): IRunSummary {
+  return {
+    skipped,
+    newDeliveries: 0,
+    ownMessagesSkipped: 0,
+    sent: 0,
+    retrying: 0,
+    dead: 0,
+    missingLabels: [],
+    invalidDeliveryRows: [],
+    ruleErrors: 0,
+    stoppedEarly: false,
+  };
+}

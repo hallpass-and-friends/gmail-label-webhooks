@@ -1,4 +1,4 @@
-import { createDelivery, isDue, recordAttempt, retryDelaysMinutes, type IDelivery } from "../src/core";
+import { abandonDelivery, createDelivery, isDue, recordAttempt, retryDelaysMinutes, reviveDelivery, type IDelivery } from "../src/core";
 
 const start = new Date("2026-12-03T17:00:00Z");
 const minute = 60 * 1000;
@@ -55,5 +55,28 @@ describe("delivery state", () => {
     const sent = recordAttempt(failed, { statusCode: 200, error: null }, new Date(start.getTime() + minute));
 
     expect(sent).toMatchObject({ status: "sent", attempts: 2, lastError: null });
+  });
+
+  it("abandons without counting an attempt", () => {
+    const abandoned = abandonDelivery(newDelivery(), "Rule was removed or disabled.", start);
+
+    expect(abandoned).toMatchObject({ status: "dead", attempts: 0, nextAttemptAt: null, lastError: "Rule was removed or disabled." });
+    expect(isDue(abandoned, start)).toBe(false);
+  });
+
+  it("revives a dead delivery as pending, due now, with a fresh schedule", () => {
+    const dead = recordAttempt(newDelivery(), { statusCode: 404, error: "HTTP 404" }, start);
+    const later = new Date(start.getTime() + 60 * minute);
+    const revived = reviveDelivery(dead, later);
+
+    expect(revived).toMatchObject({ status: "pending", attempts: 0, nextAttemptAt: later, lastStatusCode: 404, lastError: "HTTP 404" });
+    expect(isDue(revived, later)).toBe(true);
+  });
+
+  it("leaves pending and sent deliveries unchanged when reviving", () => {
+    const sent = recordAttempt(newDelivery(), { statusCode: 200, error: null }, start);
+
+    expect(reviveDelivery(sent, start)).toBe(sent);
+    expect(reviveDelivery(newDelivery(), start)).toEqual(newDelivery());
   });
 });
