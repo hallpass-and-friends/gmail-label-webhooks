@@ -1,6 +1,7 @@
 // Sends the contract's test cases to a deployed receiver and checks each status code.
 // Usage: WEBHOOK_TEST_SECRET=<secret for the endpoint> node receivers/scripts/send-test.mjs <baseUrl> <endpoint>
-// Example base URLs: https://<site>.netlify.app   https://<your-api>/webhooks
+// Example base URLs: https://<site>.netlify.app   https://<your-api>/api/webhooks
+// For a private (client check) endpoint on Netlify, also set WEBHOOK_VIEW_KEY to list its deliveries.
 import { createHmac, randomUUID } from "node:crypto";
 
 // The endpoint is required: it names which configured secret and URL you are testing (e.g. jobs).
@@ -39,9 +40,17 @@ for (const testCase of cases) {
   console.log(`${passed ? "PASS" : "FAIL"}  ${testCase.name}: ${response.status} (expected ${testCase.expected}) ${text}`);
 }
 
-const listing = await fetch(`${trimSlash(baseUrl)}/deliveries?endpoint=${endpoint}&limit=5`);
-console.log(`\nGET /deliveries → ${listing.status}`);
-console.log(JSON.stringify(await listing.json(), null, 2));
+const viewKey = process.env.WEBHOOK_VIEW_KEY;
+const listing = viewKey
+  ? await fetch(`${trimSlash(baseUrl)}/view`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint, key: viewKey }),
+    })
+  : await fetch(`${trimSlash(baseUrl)}/deliveries?endpoint=${endpoint}&limit=5`);
+const listed = await listing.json();
+console.log(`\n${viewKey ? "POST /view" : "GET /deliveries"} → ${listing.status}`);
+console.log(JSON.stringify(viewKey ? listed.deliveries?.slice(0, 5) : listed, null, 2));
 
 process.exit(failures === 0 ? 0 : 1);
 
