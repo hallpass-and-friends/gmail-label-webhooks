@@ -1,4 +1,14 @@
-import { retryFailed, runNow, runScheduled, scheduleOff, scheduleOn, scheduleStatus, setUpSheet, validateRules } from "./menu-actions";
+import {
+  retryFailed,
+  runNow,
+  runScheduled,
+  scheduleOff,
+  scheduleOn,
+  scheduleStatus,
+  setUpSheet,
+  testSelectedRule,
+  validateRules,
+} from "./menu-actions";
 import { scheduledHandlerName } from "./triggers";
 
 // Menu items and triggers call handlers by name; keying them here lets the compiler check every name.
@@ -7,6 +17,7 @@ export const menuHandlers = {
   retryFailed,
   runScheduled,
   validateRules,
+  testSelectedRule,
   scheduleOn,
   scheduleOff,
   scheduleStatus,
@@ -24,6 +35,7 @@ export function onOpen(): void {
   addMenuItem(menu, "Run now", "runNow");
   addMenuItem(menu, "Retry failed deliveries", "retryFailed");
   addMenuItem(menu, "Check rules", "validateRules");
+  addMenuItem(menu, "Test selected rule", "testSelectedRule");
   menu.addSeparator();
   const schedule = ui.createMenu("Automatic runs");
   addMenuItem(schedule, "Turn on (every 5 minutes)", "scheduleOn");

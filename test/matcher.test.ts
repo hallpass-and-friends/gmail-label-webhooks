@@ -1,5 +1,5 @@
 import type { IRule } from "../src/core";
-import { matchRules, matchesRule } from "../src/core";
+import { explainMismatch, matchRules, matchesRule } from "../src/core";
 import { factories } from "./support/factories";
 
 const now = new Date("2026-12-01T18:00:00Z");
@@ -57,5 +57,31 @@ describe("matchRules", () => {
     const message = factories.message({ labels: ["Work Order", "Urgent"] });
 
     expect(matchRules(message, rules, now).map((rule) => rule.id)).toEqual(["to-jobs", "to-slack"]);
+  });
+});
+
+describe("explainMismatch", () => {
+  it("returns nothing for a match", () => {
+    expect(explainMismatch(factories.message(), factories.rule(), now)).toEqual([]);
+  });
+
+  it("lists every failed condition in plain words", () => {
+    const rule = factories.rule({
+      label: "Invoice",
+      fromContains: "billing@",
+      subjectPattern: /^invoice/i,
+      bodyContains: "amount due",
+      hasAttachment: true,
+      withinHours: 0.25,
+    });
+
+    expect(explainMismatch(factories.message(), rule, now)).toEqual([
+      'not labeled "Invoice"',
+      'sender doesn\'t contain "billing@"',
+      "subject doesn't match ^invoice",
+      'body doesn\'t contain "amount due"',
+      "has no attachment",
+      "older than 0.25 hour(s)",
+    ]);
   });
 });

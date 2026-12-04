@@ -2,6 +2,7 @@ import { formatRetryResult, formatRuleReport, formatRunSummary, parseRules } fro
 import { ensureDeliveriesHeader } from "./deliveries-sheet";
 import { ensureLogHeader } from "./log-sheet";
 import { reviveDeadDeliveries } from "./retry-deliveries";
+import { buildSelectedRuleTest } from "./rule-test";
 import { ensureRulesHeader, readRuleValues } from "./rules-sheet";
 import { runDeliveries } from "./run-deliveries";
 import { isScheduleOn, turnScheduleOff, turnScheduleOn } from "./triggers";
@@ -29,6 +30,11 @@ export function validateRules(): void {
 
 export function runNow(): void {
   SpreadsheetApp.getActive().toast(formatRunSummary(runDeliveries()), toastTitle, 10);
+}
+
+export function testSelectedRule(): void {
+  const ui = SpreadsheetApp.getUi();
+  ui.alert("Test selected rule (nothing is sent)", buildSelectedRuleTest(), ui.ButtonSet.OK);
 }
 
 // Re-queues dead deliveries (after a rule or secret was fixed), then runs at once so they go out now.

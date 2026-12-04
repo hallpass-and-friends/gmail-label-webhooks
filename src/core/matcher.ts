@@ -3,32 +3,36 @@ import type { IRule } from "./rule-types";
 
 const hourInMs = 60 * 60 * 1000;
 
-export function matchesRule(message: IMessageSnapshot, rule: IRule, now: Date): boolean {
+// Every condition the message fails, in plain words; empty means it matches.
+// The run only needs yes/no, but "Test selected rule" shows these to explain a miss.
+export function explainMismatch(message: IMessageSnapshot, rule: IRule, now: Date): string[] {
+  const reasons: string[] = [];
   const label = rule.label.toLowerCase();
   const hasAttachments = message.attachments.length > 0;
 
   if (!message.labels.some((candidate) => candidate.toLowerCase() === label)) {
-    return false;
+    reasons.push(`not labeled "${rule.label}"`);
   }
   if (rule.fromContains !== null && !includesIgnoringCase(message.from, rule.fromContains)) {
-    return false;
+    reasons.push(`sender doesn't contain "${rule.fromContains}"`);
   }
   if (rule.subjectPattern !== null && !rule.subjectPattern.test(message.subject)) {
-    return false;
+    reasons.push(`subject doesn't match ${rule.subjectPattern.source}`);
   }
   if (rule.bodyContains !== null && !includesIgnoringCase(message.plainBody, rule.bodyContains)) {
-    return false;
-  }
-  if (rule.hasAttachment !== null && rule.hasAttachment !== message.attachments.length > 0) {
-    return false;
+    reasons.push(`body doesn't contain "${rule.bodyContains}"`);
   }
   if (rule.hasAttachment !== null && rule.hasAttachment !== hasAttachments) {
-    return false;
+    reasons.push(rule.hasAttachment ? "has no attachment" : "has an attachment");
   }
   if (rule.withinHours !== null && now.getTime() - message.date.getTime() > rule.withinHours * hourInMs) {
-    return false;
+    reasons.push(`older than ${rule.withinHours} hour(s)`);
   }
-  return true;
+  return reasons;
+}
+
+export function matchesRule(message: IMessageSnapshot, rule: IRule, now: Date): boolean {
+  return explainMismatch(message, rule, now).length === 0;
 }
 
 export function matchRules(message: IMessageSnapshot, rules: readonly IRule[], now: Date): IRule[] {

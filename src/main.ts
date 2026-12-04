@@ -8,6 +8,7 @@ global.runNow = menuHandlers.runNow;
 global.retryFailed = menuHandlers.retryFailed;
 global.runScheduled = menuHandlers.runScheduled;
 global.validateRules = menuHandlers.validateRules;
+global.testSelectedRule = menuHandlers.testSelectedRule;
 global.scheduleOn = menuHandlers.scheduleOn;
 global.scheduleOff = menuHandlers.scheduleOff;
 global.scheduleStatus = menuHandlers.scheduleStatus;
