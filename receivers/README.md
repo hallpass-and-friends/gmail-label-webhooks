@@ -9,7 +9,7 @@ Paths are relative to each receiver's base URL: the site root on Netlify, `/api/
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `POST` | `/hooks/{endpoint}` | Receive a delivery. `{endpoint}` selects the secret. |
-| `GET` | `/deliveries?endpoint={endpoint}&limit=20` | Recent deliveries as JSON, newest first (`limit` 1–100, default 20; omit `endpoint` for all). |
+| `GET` | `/deliveries?endpoint={endpoint}&limit=20` | Recent deliveries as JSON, newest first (`limit` 1–100, default 20; omit `endpoint` for all). On Netlify, public endpoints only. |
 
 ### Endpoint names
 
@@ -73,7 +73,37 @@ Container / store: `webhook-deliveries`
 Never committed. One per endpoint:
 
 - .NET: `Webhooks:Secrets:{endpoint}`, with the endpoint in lowercase as in the URL (user secrets locally, app settings when deployed)
-- Netlify: `WEBHOOK_SECRET_{ENDPOINT}` environment variable (e.g. `WEBHOOK_SECRET_JOBS`)
+- Netlify: stored with the endpoint in the endpoint registry (below), created through the admin API
+
+## Netlify only: endpoint registry and installation checks
+
+The Netlify receiver keeps its endpoints in a registry (Netlify Blobs store `webhook-endpoints`), so a new endpoint needs no redeploy. Each endpoint has a label, a kind (`job`, `alert`, `bookkeeping`, `generic`), a visibility and an optional expiry.
+
+| Visibility | Who sees its deliveries | Typical use |
+| --- | --- | --- |
+| `public` | Anyone, on the demo page and `GET /deliveries` | The Tidewater demo (`jobs`, `slack`, `books`), no expiry |
+| `private` | Only someone with its **view key**, through `POST /view` or `view.html` | A client's installation check; expires after 14 days by default |
+
+The view key is read-only and separate from the signing secret, so it can be emailed to a client; only its hash is stored. The signing secret belongs in the client's Script Properties and is never typed into a web page.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/view` | Body `{ "endpoint": "…", "key": "…" }` → that endpoint's recent deliveries. Wrong key, unknown or expired endpoint all answer `401` the same way. |
+| `GET` / `POST` / `DELETE` | `/admin/endpoints[/{name}]` | List, create, or delete (with its deliveries). Requires `Authorization: Bearer <ADMIN_TOKEN>`. |
+
+A scheduled function runs daily: expired endpoints are removed together with their deliveries, and every endpoint keeps 30 days of records.
+
+```bash
+# Environment: RECEIVER_URL=https://<site>.netlify.app  ADMIN_TOKEN=<the site's ADMIN_TOKEN>
+node receivers/scripts/endpoints.mjs create acme-check --label "Acme Plumbing"      # private, 14 days
+node receivers/scripts/endpoints.mjs create jobs --kind job --public --secret <existing secret>
+node receivers/scripts/endpoints.mjs list
+node receivers/scripts/endpoints.mjs delete acme-check
+```
+
+`create` prints the hook URL, the signing secret and (for private endpoints) the view page and view key. They are shown once.
+
+The .NET receiver implements the core contract only; endpoints there come from configuration.
 
 ## Testing a deployed receiver
 
@@ -81,7 +111,7 @@ Never committed. One per endpoint:
 WEBHOOK_TEST_SECRET=<the endpoint's secret> node receivers/scripts/send-test.mjs <baseUrl> <endpoint>
 ```
 
-Runs the contract cases (valid, duplicate, tampered, missing signature, signed non-JSON, unknown endpoint) and prints the newest deliveries. Base URLs: `https://<site>.netlify.app` or `https://<api>/api/webhooks`.
+Runs the contract cases (valid, duplicate, tampered, missing signature, signed non-JSON, unknown endpoint) and prints the newest deliveries. For a private Netlify endpoint, also set `WEBHOOK_VIEW_KEY` so the listing goes through `/view`. Base URLs: `https://<site>.netlify.app` or `https://<api>/api/webhooks`.
 
 **Local .NET API over HTTPS:** Node does not use the Windows certificate store, so it rejects the ASP.NET Core development certificate. Export the certificate once and point Node at it (never set `NODE_TLS_REJECT_UNAUTHORIZED=0`, which turns off certificate checks entirely):
 

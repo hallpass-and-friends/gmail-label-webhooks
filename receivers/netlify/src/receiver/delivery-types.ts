@@ -1,4 +1,5 @@
 import type { IBlobService } from "../blobs";
+import type { IEndpointRegistry } from "../endpoints";
 
 export interface IDeliveryRecord {
   deliveryId: string;
@@ -26,6 +27,6 @@ export interface IReceiverResponse {
 
 export interface IReceiverDependencies {
   blobs: IBlobService;
-  getSecret(endpoint: string): string | null;
+  endpoints: IEndpointRegistry;
   now(): Date;
 }

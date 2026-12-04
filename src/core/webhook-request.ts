@@ -2,7 +2,8 @@ import type { IRule } from "./rule-types";
 import type { IWebhookPayload } from "./webhook-payload";
 
 // Headers this script sets; a rule's own headers can never replace them (that would break or fake the signature).
-const reservedHeaders: readonly string[] = ["content-type", "x-signature", "x-delivery-id"];
+// Check rules rejects them up front; the filter below is the second line of defense.
+export const reservedHeaderNames: readonly string[] = ["content-type", "x-signature", "x-delivery-id"];
 
 export const webhookContentType = "application/json; charset=utf-8";
 
@@ -19,7 +20,7 @@ export interface IWebhookRequest {
 export function buildWebhookRequest(payload: IWebhookPayload, rule: IRule, sign: (body: string) => string): IWebhookRequest {
   const body = JSON.stringify(payload);
   const ruleHeaders = Object.fromEntries(
-    Object.entries(rule.headers).filter(([name]) => !reservedHeaders.includes(name.toLowerCase())),
+    Object.entries(rule.headers).filter(([name]) => !reservedHeaderNames.includes(name.toLowerCase())),
   );
 
   return {

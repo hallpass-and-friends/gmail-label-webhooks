@@ -2,7 +2,6 @@ export const bodyInclusions = ["none", "snippet", "text"] as const;
 
 export type BodyInclusion = (typeof bodyInclusions)[number];
 
-//Source of truth for the rules.  Every property (except `rowNumber`) represents a value that will be obtained from the spreadsheet
 export interface IRule {
   id: string;
   enabled: boolean;
@@ -18,6 +17,8 @@ export interface IRule {
   includeBody: BodyInclusion;
   afterSuccessLabel: string | null;
   markRead: boolean;
+  // Off by default: messages this mailbox sent itself are ignored unless a rule opts in.
+  includeOurReplies: boolean;
   rowNumber: number;
 }
 
@@ -31,5 +32,3 @@ export interface IRuleSet {
   rules: IRule[];
   errors: IRuleError[];
 }
-
-

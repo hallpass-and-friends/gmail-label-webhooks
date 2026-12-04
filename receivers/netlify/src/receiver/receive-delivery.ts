@@ -1,3 +1,4 @@
+import { isActive } from "../endpoints";
 import type { IDeliveryRecord, IIncomingDelivery, IReceiverDependencies, IReceiverResponse } from "./delivery-types";
 import { endpointPattern } from "./endpoint-pattern";
 import { verifySignature } from "./signature";
@@ -7,12 +8,15 @@ const previewLength = 500;
 
 export async function receiveDelivery(incoming: IIncomingDelivery, deps: IReceiverDependencies): Promise<IReceiverResponse> {
   const { endpoint, rawBody, signatureHeader, deliveryIdHeader } = incoming;
-  const secret = endpointPattern.test(endpoint) ? deps.getSecret(endpoint) : null;
-  if (secret === null) {
+  const now = deps.now();
+  const config = endpointPattern.test(endpoint) ? await deps.endpoints.get(endpoint) : null;
+  // An expired check endpoint answers exactly like one that never existed.
+  if (config === null || !isActive(config, now)) {
     return { status: 404, body: { error: "Unknown endpoint." } };
   }
+  const { secret } = config;
 
-  const receivedAt = deps.now().toISOString();
+  const receivedAt = now.toISOString();
 
   // Checked before parsing, so an unsigned or tampered body never reaches the JSON parser.
   if (!verifySignature(rawBody, signatureHeader, secret)) {

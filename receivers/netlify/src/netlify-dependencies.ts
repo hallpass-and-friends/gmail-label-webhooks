@@ -1,11 +1,13 @@
 import { createBlobService, openNetlifyStore } from "./blobs";
+import { createEndpointRegistry } from "./endpoints";
 import type { IReceiverDependencies } from "./receiver";
 
-// Real dependencies for the deployed functions: Netlify Blobs, env-var secrets, the system clock.
+// Real dependencies for the deployed functions: Netlify Blobs for deliveries and endpoints, the system clock.
 export function createNetlifyDependencies(): IReceiverDependencies {
+  const blobs = createBlobService(openNetlifyStore);
   return {
-    blobs: createBlobService(openNetlifyStore),
-    getSecret: (endpoint) => process.env[`WEBHOOK_SECRET_${endpoint.toUpperCase().replace(/-/g, "_")}`] ?? null,
+    blobs,
+    endpoints: createEndpointRegistry(blobs),
     now: () => new Date(),
   };
 }

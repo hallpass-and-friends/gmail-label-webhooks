@@ -1,4 +1,4 @@
-import type { IMessageSnapshot } from "../core";
+import { isOwnMessage, type IMessageSnapshot } from "../core";
 
 type GmailMessage = GoogleAppsScript.Gmail.GmailMessage;
 
@@ -45,11 +45,13 @@ export function findMessage(messageId: string): { message: GmailMessage; threadL
 }
 
 // The only place that reads Gmail message fields; everything after this works on plain data.
-export function toSnapshot(message: GmailMessage, threadLabels: string[]): IMessageSnapshot {
+// ownAddresses are this mailbox's address and aliases; a message from one of them is "outgoing".
+export function toSnapshot(message: GmailMessage, threadLabels: string[], ownAddresses: readonly string[]): IMessageSnapshot {
+  const from = message.getFrom();
   return {
     id: message.getId(),
     threadId: message.getThread().getId(),
-    from: message.getFrom(),
+    from,
     to: message
       .getTo()
       .split(",")
@@ -65,5 +67,10 @@ export function toSnapshot(message: GmailMessage, threadLabels: string[]): IMess
       contentType: attachment.getContentType(),
       size: attachment.getSize(),
     })),
+    direction: isOwnMessage(from, ownAddresses) ? "outgoing" : "incoming",
   };
+}
+
+export function getOwnAddresses(): string[] {
+  return [Session.getEffectiveUser().getEmail(), ...GmailApp.getAliases()];
 }

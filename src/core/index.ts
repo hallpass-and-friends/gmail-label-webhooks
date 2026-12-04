@@ -4,7 +4,7 @@ export { abandonDelivery, createDelivery, isDue, recordAttempt, retryDelaysMinut
 export { buildFailureEmail, type IFailureEmail } from "./failure-email";
 export { logEntries, logHeaders, type ILogEntry, type LogEvent } from "./log-entry";
 export { explainMismatch, matchRules, matchesRule } from "./matcher";
-export type { IAttachmentInfo, IMessageSnapshot } from "./message-types";
+export type { IAttachmentInfo, IMessageSnapshot, MessageDirection } from "./message-types";
 export { isOwnMessage } from "./own-messages";
 export { retention, retentionDays } from "./retention";
 export { formatRetryResult, type IRetryResult } from "./retry-result";

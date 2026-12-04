@@ -13,6 +13,9 @@ export function explainMismatch(message: IMessageSnapshot, rule: IRule, now: Dat
   if (!message.labels.some((candidate) => candidate.toLowerCase() === label)) {
     reasons.push(`not labeled "${rule.label}"`);
   }
+  if (message.direction === "outgoing" && !rule.includeOurReplies) {
+    reasons.push("sent from this mailbox (Include our replies is off)");
+  }
   if (rule.fromContains !== null && !includesIgnoringCase(message.from, rule.fromContains)) {
     reasons.push(`sender doesn't contain "${rule.fromContains}"`);
   }

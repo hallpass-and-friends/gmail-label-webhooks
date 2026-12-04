@@ -1,39 +1,40 @@
 import { cellValue } from "./cell-value";
 import { ruleColumns, type RuleColumnKey } from "./rule-columns";
 import { bodyInclusions, type BodyInclusion, type IRule, type IRuleError, type IRuleSet } from "./rule-types";
+import { reservedHeaderNames } from "./webhook-request";
 
 type ColumnIndex = Record<RuleColumnKey, number>;
 
-type RowResult =
-  | { kind: "rule"; rule: IRule }           //success
-  | { kind: "error"; error: IRuleError }    //error
-  | { kind: "blank" };                      //ignore
-
 type ColumnLookup =
   | { kind: "ok"; index: ColumnIndex }
-  | { kind: "missing"; headers: string[] };
+  | { kind: "invalid"; messages: string[] };
 
-const ruleIdPattern = /^[a-z0-9][a-z0-9-]*$/;   //can only be letters, digits, and dashes
+type RowResult =
+  | { kind: "rule"; rule: IRule }
+  | { kind: "error"; error: IRuleError }
+  | { kind: "blank" };
+
+const ruleIdPattern = /^[a-z0-9][a-z0-9-]*$/;
 const secretNamePattern = /^[A-Z][A-Z0-9_]*$/;
 const webhookUrlPattern = /^https:\/\/[^\s/]+\.[^\s]+$/;
+// The characters HTTP allows in a header name (RFC 9110 "token").
+const headerNamePattern = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 export function parseRules(values: unknown[][]): IRuleSet {
-  const [headerRow, ...dataRows] = values;  //extract header
+  const [headerRow, ...dataRows] = values;
   if (!headerRow) {
     return { rules: [], errors: [{ rowNumber: 1, ruleId: null, messages: ["The Rules tab is empty."] }] };
   }
 
-  const columns = indexColumns(headerRow); 
-  if (columns.kind === "missing") {
-    const messages = columns.headers.map((header) => `Missing column "${header}".`);
-    return { rules: [], errors: [{ rowNumber: 1, ruleId: null, messages }] };
+  const columns = indexColumns(headerRow);
+  if (columns.kind === "invalid") {
+    return { rules: [], errors: [{ rowNumber: 1, ruleId: null, messages: columns.messages }] };
   }
 
   const rules: IRule[] = [];
   const errors: IRuleError[] = [];
-  const seenIds = new Set<string>();  //ensure no duplicate rule ids
+  const seenIds = new Set<string>();
 
-  
   dataRows.forEach((row, offset) => {
     // Row 1 is the header, so data starts on sheet row 2.
     const result = parseRow(row, columns.index, offset + 2);
@@ -59,42 +60,47 @@ export function parseRules(values: unknown[][]): IRuleSet {
   return { rules, errors };
 }
 
-/**
- * Maps each rule property with its matching column number.  Users can arrange the columns in any order.  
- * @param headerRow - the array of "values" from the first row
- * @returns success (link between the rules and the column number) or failure (list of errors)
- */
+// Unknown extra columns (e.g. Notes) are allowed; a missing or repeated rule column is reported, never guessed.
 function indexColumns(headerRow: unknown[]): ColumnLookup {
-  const positions = new Map(headerRow.map((cell, position) => [cellValue.text(cell).toLowerCase(), position]));
-  const index: Partial<ColumnIndex> = {};
-  const missing: string[] = [];
+  const positionsByHeader = new Map<string, number[]>();
+  headerRow.forEach((cell, position) => {
+    const header = cellValue.text(cell).toLowerCase();
+    if (header !== "") {
+      positionsByHeader.set(header, [...(positionsByHeader.get(header) ?? []), position]);
+    }
+  });
 
+  const index: Partial<ColumnIndex> = {};
+  const messages: string[] = [];
   for (const [key, header] of Object.entries(ruleColumns) as [RuleColumnKey, string][]) {
-    const position = positions.get(header.toLowerCase());
-    if (position === undefined) {
-      missing.push(header);
+    const positions = positionsByHeader.get(header.toLowerCase()) ?? [];
+    if (positions.length === 0) {
+      messages.push(`Missing column "${header}".`);
+    } else if (positions.length > 1) {
+      messages.push(`Column "${header}" appears more than once (columns ${positions.map(columnLetter).join(" and ")}).`);
     } else {
-      index[key] = position;
+      index[key] = positions[0];
     }
   }
 
-  return missing.length > 0 ? { kind: "missing", headers: missing } : { kind: "ok", index: index as ColumnIndex };
+  return messages.length > 0 ? { kind: "invalid", messages } : { kind: "ok", index: index as ColumnIndex };
 }
 
-/**
- * This is where the actual parsing happens
- * @param row - array of "values"
- * @param index - map between column number and the rule property
- * @param rowNumber - the row number (starts at 2 since header is in 1)
- * @returns (see RowResult)
- */
+// 0 → A, 25 → Z, 26 → AA, as the Sheet labels columns.
+function columnLetter(position: number): string {
+  let letters = "";
+  for (let n = position + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  }
+  return letters;
+}
+
 function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowResult {
-  //early exit if all cells are blank
   if (isEmptyRow(row)) {
     return { kind: "blank" };
   }
 
-  const read = (key: RuleColumnKey): unknown => row[index[key]]; //helper f'n to translate from rule property to column number
+  const read = (key: RuleColumnKey): unknown => row[index[key]];
   const messages: string[] = [];
 
   const id = cellValue.text(read("id"));
@@ -126,6 +132,7 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
   const enabled = readBoolean(read("enabled"), "Enabled", messages) ?? false;
   const hasAttachment = readBoolean(read("hasAttachment"), "Has attachment", messages);
   const markRead = readBoolean(read("markRead"), "Mark read", messages) ?? false;
+  const includeOurReplies = readBoolean(read("includeOurReplies"), "Include our replies", messages) ?? false;
   const withinHours = readPositiveNumber(read("withinHours"), "Within hours", messages);
 
   if (messages.length > 0) {
@@ -149,6 +156,7 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
       includeBody,
       afterSuccessLabel: cellValue.optionalText(read("afterSuccessLabel")),
       markRead,
+      includeOurReplies,
       rowNumber,
     },
   };
@@ -174,7 +182,6 @@ function isBodyInclusion(value: string): value is BodyInclusion {
   return (bodyInclusions as readonly string[]).includes(value);
 }
 
-
 function parseSubjectPattern(source: string | null, messages: string[]): RegExp | null {
   if (source === null) {
     return null;
@@ -192,16 +199,29 @@ function parseHeaders(source: string | null, messages: string[]): Record<string,
   if (source === null) {
     return {};
   }
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(source);
-    if (isStringRecord(parsed)) {
-      return parsed;
-    }
+    parsed = JSON.parse(source);
   } catch {
-    // Fall through to the shared message below.
+    parsed = undefined;
   }
-  messages.push('Headers must be a JSON object of text values, e.g. {"X-Source":"gmail"}.');
-  return {};
+  if (!isStringRecord(parsed)) {
+    messages.push('Headers must be a JSON object of text values, e.g. {"X-Source":"gmail"}.');
+    return {};
+  }
+
+  // Each problem here would otherwise only show up when a delivery is sent.
+  for (const [name, value] of Object.entries(parsed)) {
+    if (!headerNamePattern.test(name)) {
+      messages.push(`Header name "${name}" isn't allowed; use letters, numbers and dashes (e.g. X-Source).`);
+    } else if (reservedHeaderNames.includes(name.toLowerCase())) {
+      messages.push(`Header "${name}" is set by the script itself; remove it from Headers.`);
+    }
+    if (/[\r\n]/.test(value)) {
+      messages.push(`Header "${name}" can't contain a line break.`);
+    }
+  }
+  return parsed;
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {

@@ -1,6 +1,6 @@
-import { createDeliveryId, explainMismatch, formatRuleReport, formatRuleTest, isOwnMessage, parseRules, type IRuleTestMessage } from "../core";
+import { createDeliveryId, explainMismatch, formatRuleReport, formatRuleTest, parseRules, type IRuleTestMessage } from "../core";
 import { readDeliveries } from "./deliveries-sheet";
-import { listLabelMessages, toSnapshot } from "./gmail-source";
+import { getOwnAddresses, listLabelMessages, toSnapshot } from "./gmail-source";
 import { readRuleValues } from "./rules-sheet";
 import { getSecret } from "./script-secrets";
 import { sheetNames } from "./sheet-names";
@@ -28,15 +28,15 @@ export function buildSelectedRuleTest(): string {
 
   const now = new Date();
   const { found, messages } = listLabelMessages(rule.label, new Date(0), threadsToScan);
-  const ownAddresses = [Session.getEffectiveUser().getEmail(), ...GmailApp.getAliases()];
+  const ownAddresses = getOwnAddresses();
   const statuses = new Map(readDeliveries().deliveries.map((delivery) => [delivery.deliveryId, delivery.status]));
 
+  // Our own messages are included: the matcher explains why they don't match when Include our replies is off.
   const examined: IRuleTestMessage[] = messages
-    .filter(({ message }) => !isOwnMessage(message.getFrom(), ownAddresses))
     .sort((a, b) => b.message.getDate().getTime() - a.message.getDate().getTime())
     .slice(0, messagesToExamine)
     .map(({ message, threadLabels }) => {
-      const snapshot = toSnapshot(message, threadLabels);
+      const snapshot = toSnapshot(message, threadLabels, ownAddresses);
       return {
         subject: snapshot.subject,
         from: snapshot.from,

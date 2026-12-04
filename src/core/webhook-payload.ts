@@ -1,4 +1,4 @@
-import type { IAttachmentInfo, IMessageSnapshot } from "./message-types";
+import type { IAttachmentInfo, IMessageSnapshot, MessageDirection } from "./message-types";
 import type { IRule } from "./rule-types";
 
 const snippetLength = 200;
@@ -12,6 +12,8 @@ export interface IWebhookPayload {
     id: string;
     threadId: string;
     link: string;
+    // Lets the receiving workflow tell "a customer wrote in" from "we replied" without comparing addresses.
+    direction: MessageDirection;
     from: string;
     to: string[];
     subject: string;
@@ -42,6 +44,7 @@ export function buildPayload(message: IMessageSnapshot, rule: IRule, attempt: nu
       id: message.id,
       threadId: message.threadId,
       link: `https://mail.google.com/mail/#all/${message.id}`,
+      direction: message.direction,
       from: message.from,
       to: message.to,
       subject: message.subject,

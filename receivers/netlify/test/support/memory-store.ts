@@ -28,6 +28,9 @@ function createMemoryStore(entries: Map<string, IEntry>): IBlobStore {
       const entry = entries.get(key);
       return entry ? { metadata: entry.metadata } : null;
     },
+    async delete(key) {
+      entries.delete(key);
+    },
     async list({ prefix }) {
       const keys = [...entries.keys()].filter((key) => !prefix || key.startsWith(prefix)).sort();
       return { blobs: keys.map((key) => ({ key })) };

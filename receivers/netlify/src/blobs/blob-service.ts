@@ -13,6 +13,7 @@ export function createBlobService(openStore: OpenStore): IBlobService {
     listBlobs,
     uploadText,
     downloadText,
+    deleteBlob,
   };
 
   async function blobExists(containerName: string, name: string): Promise<boolean> {
@@ -42,6 +43,10 @@ export function createBlobService(openStore: OpenStore): IBlobService {
 
   async function downloadText(containerName: string, name: string): Promise<string | null> {
     return openStore(containerName).get(name);
+  }
+
+  async function deleteBlob(containerName: string, name: string): Promise<void> {
+    await openStore(containerName).delete(name);
   }
 }
 

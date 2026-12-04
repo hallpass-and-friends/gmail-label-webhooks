@@ -17,7 +17,7 @@ import {
 } from "../core";
 import { pruneIfDue } from "./daily-pruning";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
-import { findMessage, listLabelMessages, toSnapshot } from "./gmail-source";
+import { findMessage, getOwnAddresses, listLabelMessages, toSnapshot } from "./gmail-source";
 import { sendAll, signBody } from "./http-sender";
 import { appendLogEntries } from "./log-sheet";
 import { notifyFailures } from "./notifications";
@@ -60,7 +60,7 @@ function runLocked(now: Date): IRunSummary {
   summary.invalidDeliveryRows = load.invalidRows;
   const deliveries = new Map(load.deliveries.map((delivery) => [delivery.deliveryId, delivery]));
   const snapshots = new Map<string, IMessageSnapshot>();
-  const ownAddresses = [Session.getEffectiveUser().getEmail(), ...GmailApp.getAliases()];
+  const ownAddresses = getOwnAddresses();
 
   // 1. Find new deliveries for each label that an enabled rule watches.
   for (const [labelKey, labelRules] of groupByLabel(enabledRules)) {
@@ -81,12 +81,13 @@ function runLocked(now: Date): IRunSummary {
       if (unhandled.length === 0) {
         continue;
       }
-      // Skipped every run rather than recorded, so a future "include own replies" option can still pick them up.
-      if (isOwnMessage(message.getFrom(), ownAddresses)) {
+      // Our own messages only matter to rules that opted in; otherwise skip them before reading their fields.
+      // Skipped every run rather than recorded, so switching a rule's "Include our replies" on later still works.
+      if (isOwnMessage(message.getFrom(), ownAddresses) && !unhandled.some((rule) => rule.includeOurReplies)) {
         summary.ownMessagesSkipped += 1;
         continue;
       }
-      const snapshot = snapshots.get(messageId) ?? toSnapshot(message, threadLabels);
+      const snapshot = snapshots.get(messageId) ?? toSnapshot(message, threadLabels, ownAddresses);
       snapshots.set(messageId, snapshot);
       for (const delivery of planNewDeliveries(snapshot, unhandled, new Set(deliveries.keys()), now)) {
         deliveries.set(delivery.deliveryId, delivery);
@@ -117,7 +118,7 @@ function runLocked(now: Date): IRunSummary {
       summary.stoppedEarly = true;
       break;
     }
-    const result = prepareSend(delivery, rulesById, snapshots, now);
+    const result = prepareSend(delivery, rulesById, snapshots, ownAddresses, now);
     if (result.kind === "abandoned") {
       deliveries.set(delivery.deliveryId, result.delivery);
       logChange(delivery, result.delivery);
@@ -154,6 +155,7 @@ function prepareSend(
   delivery: IDelivery,
   rulesById: ReadonlyMap<string, IRule>,
   snapshots: Map<string, IMessageSnapshot>,
+  ownAddresses: readonly string[],
   now: Date,
 ): PrepareResult {
   const rule = rulesById.get(delivery.ruleId);
@@ -172,7 +174,7 @@ function prepareSend(
     if (found === null) {
       return { kind: "abandoned", delivery: abandonDelivery(delivery, "The email no longer exists.", now) };
     }
-    snapshot = toSnapshot(found.message, found.threadLabels);
+    snapshot = toSnapshot(found.message, found.threadLabels, ownAddresses);
     snapshots.set(delivery.messageId, snapshot);
   }
 

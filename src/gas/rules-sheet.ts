@@ -15,19 +15,27 @@ export function readRuleValues(): unknown[][] | null {
   return sheet.getDataRange().getValues();
 }
 
-// Writes the header row and column validation; safe to run again, it never touches rule values.
+// Adds any missing rule columns after the existing ones and (re)applies validation; safe to run again.
+// Existing headers are never rewritten, so columns the office manager rearranged keep their data.
 export function ensureRulesHeader(): void {
   const spreadsheet = SpreadsheetApp.getActive();
   const sheet = spreadsheet.getSheetByName(sheetNames.rules) ?? spreadsheet.insertSheet(sheetNames.rules);
-  const headers: string[] = Object.values(ruleColumns);
+  const lastColumn = sheet.getLastColumn();
+  const existing = lastColumn === 0 ? [] : sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map((cell) => String(cell).trim());
+  const existingLower = existing.map((header) => header.toLowerCase());
+  const missing = Object.values(ruleColumns).filter((header) => !existingLower.includes(header.toLowerCase()));
 
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+  if (missing.length > 0) {
+    sheet.getRange(1, existing.length + 1, 1, missing.length).setValues([missing]);
+  }
+  const headers = [...existing, ...missing];
+  sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
   sheet.setFrozenRows(1);
 
   const validations = buildColumnValidations();
   const dataRows = Math.max(sheet.getMaxRows() - 1, 1);
   headers.forEach((header, position) => {
-    const validation = validations.get(header);
+    const validation = validations.get(header.toLowerCase());
     if (validation) {
       sheet.getRange(2, position + 1, dataRows, 1).setDataValidation(validation);
     }
@@ -36,14 +44,17 @@ export function ensureRulesHeader(): void {
 
 // Checkboxes only for true on/off columns. Has attachment and Include body are dropdowns because
 // a blank cell has to keep meaning "either" / "snippet", and an unchecked box would read as FALSE.
+// Keyed by lowercase header, the same way the parser matches headers.
 function buildColumnValidations(): Map<string, GoogleAppsScript.Spreadsheet.DataValidation> {
   const checkbox = SpreadsheetApp.newDataValidation().requireCheckbox().setAllowInvalid(false).build();
-  return new Map([
+  const entries: [string, GoogleAppsScript.Spreadsheet.DataValidation][] = [
     [ruleColumns.enabled, checkbox],
     [ruleColumns.markRead, checkbox],
+    [ruleColumns.includeOurReplies, checkbox],
     [ruleColumns.hasAttachment, dropdown(attachmentChoices)],
     [ruleColumns.includeBody, dropdown([...bodyInclusions])],
-  ]);
+  ];
+  return new Map(entries.map(([header, validation]) => [header.toLowerCase(), validation]));
 }
 
 function dropdown(choices: string[]): GoogleAppsScript.Spreadsheet.DataValidation {

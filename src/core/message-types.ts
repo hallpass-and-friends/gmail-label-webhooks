@@ -5,6 +5,9 @@ export interface IAttachmentInfo {
 }
 
 // A plain-data copy of a Gmail message, so matching never touches Apps Script services.
+// Outgoing means sent from this mailbox (its own address or a Gmail alias), e.g. the office's reply to a customer.
+export type MessageDirection = "incoming" | "outgoing";
+
 export interface IMessageSnapshot {
   id: string;
   threadId: string;
@@ -16,4 +19,5 @@ export interface IMessageSnapshot {
   labels: string[];
   plainBody: string;
   attachments: IAttachmentInfo[];
+  direction: MessageDirection;
 }

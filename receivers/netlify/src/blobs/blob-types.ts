@@ -13,6 +13,8 @@ export interface IBlobService {
   listBlobs(containerName: string, folder?: string): Promise<IBlobDto[]>;
   uploadText(containerName: string, content: string, contentType: string, filename: string): Promise<IBlobDto>;
   downloadText(containerName: string, name: string): Promise<string | null>;
+  // Mirrors the DeleteBlobAsync the .NET interface has (commented out there); deleting a missing blob is not an error.
+  deleteBlob(containerName: string, name: string): Promise<void>;
 }
 
 // The few Netlify Blobs store calls the service uses; a real Store satisfies it, and tests use an in-memory fake.
@@ -21,6 +23,7 @@ export interface IBlobStore {
   set(key: string, data: string, options: { metadata: Record<string, unknown> }): Promise<unknown>;
   getMetadata(key: string): Promise<{ metadata: Record<string, unknown> } | null>;
   list(options: { prefix?: string }): Promise<{ blobs: { key: string }[] }>;
+  delete(key: string): Promise<void>;
 }
 
 export type OpenStore = (containerName: string) => IBlobStore;
