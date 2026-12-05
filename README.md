@@ -25,6 +25,8 @@ flowchart LR
 3. A match becomes a delivery: a JSON payload POSTed to the rule's webhook URL, signed with HMAC-SHA256 so the receiver can prove it came from this script and was not altered.
 4. The Deliveries tab records each delivery; the Log tab records each event (sent, retry scheduled, failed, requeued) with a link back to the email.
 
+Connecting another system? The [webhook reference](docs/webhook-reference.md) describes every header and payload field, how to verify the signature (Node, C#, Python), and how responses are treated.
+
 ## For the office manager
 
 Everything is in the spreadsheet's **Webhook Rules** menu:
@@ -60,6 +62,7 @@ When a delivery fails for good, one email lists what failed and what to do next.
 | `src/gas/` | Apps Script adapters: Gmail, Sheets, HTTP, triggers, menu |
 | `src/main.ts` | Entry points only, turned into top-level Apps Script functions at build time |
 | `receivers/` | Two webhook receivers with one contract: Netlify Functions (TypeScript, also the demo board and installation checks) and ASP.NET Core (.NET 10). See [receivers/README.md](receivers/README.md). |
+| `docs/` | The [office manager guide](docs/office-manager-guide.md) and the [webhook reference](docs/webhook-reference.md) for receiving systems |
 | `samples/` | Sample rules for the demo, including deliberately broken rows for **Check rules** |
 
 ## Testing

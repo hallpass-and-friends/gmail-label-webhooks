@@ -50,7 +50,7 @@ To create a secret (PowerShell):
 [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
 ```
 
-**Endpoints that authenticate differently.** Many services don't check a signature; they expect an API key or a bearer token. Those still work: an endpoint that doesn't use the signature header simply ignores it, and the key goes in the rule's **Headers (JSON)** column. Keep the key itself out of the Sheet by naming a Script property in double braces, for example `{"X-Api-Key": "{{CRM_API_KEY}}"}` or `{"Authorization": "Bearer {{CRM_TOKEN}}"}`, and adding `CRM_API_KEY` (or `CRM_TOKEN`) to Script properties. The value is filled in only when a delivery is sent. **Check rules** lists any property a rule refers to that isn't set. Every rule still needs a Secret name too: each request is always signed.
+**Endpoints that authenticate differently.** Many services don't check a signature; they expect an API key or a bearer token. Those still work: an endpoint that doesn't use the signature header simply ignores it, and the key goes in the rule's **Headers (JSON)** column. Keep the key itself out of the Sheet by naming a Script property in double braces, for example `{"X-Api-Key": "{{CRM_API_KEY}}"}` or `{"Authorization": "Bearer {{CRM_TOKEN}}"}`, and adding `CRM_API_KEY` (or `CRM_TOKEN`) to Script properties. The value is filled in only when a delivery is sent. **Check rules** lists any property a rule refers to that isn't set. Every rule still needs a Secret name too: each request is always signed. Whoever builds the receiving side will want the [webhook reference](docs/webhook-reference.md).
 
 ## 4. Optional: the webhook receiver (Netlify)
 
