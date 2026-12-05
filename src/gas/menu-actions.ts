@@ -1,9 +1,10 @@
-import { formatRetryResult, formatRuleReport, formatRunSummary, parseRules } from "../core";
+import { formatRetryResult, formatRuleReport, formatRunSummary, parseRules, propertyReferences, type IMissingProperties } from "../core";
 import { ensureDeliveriesHeader } from "./deliveries-sheet";
 import { ensureLogHeader } from "./log-sheet";
 import { reviveDeadDeliveries } from "./retry-deliveries";
 import { buildSelectedRuleTest } from "./rule-test";
 import { ensureRulesHeader, readRuleValues } from "./rules-sheet";
+import { getSecret } from "./script-secrets";
 import { runDeliveries } from "./run-deliveries";
 import { isScheduleOn, turnScheduleOff, turnScheduleOn } from "./triggers";
 import { sheetNames } from "./sheet-names";
@@ -19,10 +20,21 @@ export function setUpSheet(): void {
 
 export function validateRules(): void {
   const values = readRuleValues();
-  const report =
-    values === null
-      ? `There is no "${sheetNames.rules}" tab. Choose Webhook Rules → Set up sheet first.`
-      : formatRuleReport(parseRules(values));
+  let report: string;
+  if (values === null) {
+    report = `There is no "${sheetNames.rules}" tab. Choose Webhook Rules → Set up sheet first.`;
+  } else {
+    const ruleSet = parseRules(values);
+    // Property names are checked here, in Apps Script, because only it can read Script properties.
+    const missing: IMissingProperties[] = ruleSet.rules
+      .map((rule) => ({
+        rowNumber: rule.rowNumber,
+        ruleId: rule.id,
+        names: propertyReferences.usedBy(rule).filter((name) => getSecret(name) === null),
+      }))
+      .filter((entry) => entry.names.length > 0);
+    report = formatRuleReport(ruleSet, missing);
+  }
 
   const ui = SpreadsheetApp.getUi();
   ui.alert("Rule check", report, ui.ButtonSet.OK);
@@ -31,6 +43,7 @@ export function validateRules(): void {
 export function runNow(): void {
   SpreadsheetApp.getActive().toast(formatRunSummary(runDeliveries()), toastTitle, 10);
 }
+
 
 export function testSelectedRule(): void {
   const ui = SpreadsheetApp.getUi();

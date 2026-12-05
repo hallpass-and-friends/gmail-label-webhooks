@@ -1,4 +1,4 @@
-import { logEntries, parseRules, reviveDelivery, type ILogEntry, type IRetryResult } from "../core";
+import { logEntries, parseRules, propertyReferences, reviveDelivery, type ILogEntry, type IRetryResult } from "../core";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
 import { appendLogEntries } from "./log-sheet";
 import { readRuleValues } from "./rules-sheet";
@@ -23,7 +23,8 @@ export function reviveDeadDeliveries(): IRetryResult | null {
         return delivery;
       }
       const rule = rulesById.get(delivery.ruleId);
-      if (!rule || !rule.enabled || getSecret(rule.secretName) === null) {
+      // Blocked while anything the rule needs is missing: the secret or a property its headers refer to.
+      if (!rule || !rule.enabled || propertyReferences.usedBy(rule).some((name) => getSecret(name) === null)) {
         result.blocked += 1;
         return delivery;
       }

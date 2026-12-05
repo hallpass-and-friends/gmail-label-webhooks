@@ -13,21 +13,23 @@ export interface IRuleTestMessage {
 export interface IRuleTestInput {
   rule: IRule;
   labelFound: boolean;
-  secretSet: boolean;
+  // Script properties the rule needs (secret, header references) that aren't set.
+  missingProperties: string[];
   messages: IRuleTestMessage[];
 }
 
 const maxListed = 5;
 
 // The dry run's report: what this rule would do with the newest messages under its label. Nothing is sent.
-export function formatRuleTest({ rule, labelFound, secretSet, messages }: IRuleTestInput): string {
+export function formatRuleTest({ rule, labelFound, missingProperties, messages }: IRuleTestInput): string {
   const lines = [`Rule "${rule.id}" (row ${rule.rowNumber}, ${rule.enabled ? "enabled" : "disabled"}) → ${rule.webhookUrl}`];
 
   if (!labelFound) {
     return [...lines, "", `No Gmail label is named "${rule.label}". Create it, or fix the Label column.`].join("\n");
   }
-  if (!secretSet) {
-    lines.push(`Warning: script property ${rule.secretName} is not set, so real deliveries would fail.`);
+  if (missingProperties.length > 0) {
+    const subject = missingProperties.length === 1 ? `property ${missingProperties[0]} is` : `properties ${missingProperties.join(", ")} are`;
+    lines.push(`Warning: script ${subject} not set, so real deliveries would fail.`);
   }
   if (!rule.enabled) {
     lines.push("Note: the rule is disabled; tick Enabled for it to send.");

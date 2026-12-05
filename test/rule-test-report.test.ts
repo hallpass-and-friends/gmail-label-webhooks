@@ -17,7 +17,7 @@ describe("formatRuleTest", () => {
     const report = formatRuleTest({
       rule: factories.rule(),
       labelFound: true,
-      secretSet: true,
+      missingProperties: [],
       messages: [
         message(),
         message({ subject: "Old one", deliveryStatus: "sent" }),
@@ -33,20 +33,26 @@ describe("formatRuleTest", () => {
   });
 
   it("stops early when the label doesn't exist", () => {
-    const report = formatRuleTest({ rule: factories.rule({ label: "Wrok Order" }), labelFound: false, secretSet: true, messages: [] });
+    const report = formatRuleTest({ rule: factories.rule({ label: "Wrok Order" }), labelFound: false, missingProperties: [], messages: [] });
 
     expect(report).toContain('No Gmail label is named "Wrok Order"');
   });
 
   it("warns about a missing secret and a disabled rule", () => {
-    const report = formatRuleTest({ rule: factories.rule({ enabled: false }), labelFound: true, secretSet: false, messages: [message()] });
+    const report = formatRuleTest({ rule: factories.rule({ enabled: false }), labelFound: true, missingProperties: ["JOBS_SECRET"], messages: [message()] });
 
     expect(report).toContain("script property JOBS_SECRET is not set");
     expect(report).toContain("the rule is disabled");
   });
 
+  it("names every missing property", () => {
+    const report = formatRuleTest({ rule: factories.rule(), labelFound: true, missingProperties: ["JOBS_SECRET", "CRM_API_KEY"], messages: [message()] });
+
+    expect(report).toContain("script properties JOBS_SECRET, CRM_API_KEY are not set");
+  });
+
   it("says so when nothing is labeled yet", () => {
-    expect(formatRuleTest({ rule: factories.rule(), labelFound: true, secretSet: true, messages: [] })).toContain(
+    expect(formatRuleTest({ rule: factories.rule(), labelFound: true, missingProperties: [], messages: [] })).toContain(
       'No incoming messages are labeled "Work Order" yet.',
     );
   });

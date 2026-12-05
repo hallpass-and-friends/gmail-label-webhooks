@@ -1,4 +1,5 @@
 import { cellValue } from "./cell-value";
+import { propertyReferences } from "./property-references";
 import { ruleColumns, type RuleColumnKey } from "./rule-columns";
 import { bodyInclusions, type BodyInclusion, type IRule, type IRuleError, type IRuleSet } from "./rule-types";
 import { reservedHeaderNames } from "./webhook-request";
@@ -219,6 +220,9 @@ function parseHeaders(source: string | null, messages: string[]): Record<string,
     }
     if (/[\r\n]/.test(value)) {
       messages.push(`Header "${name}" can't contain a line break.`);
+    }
+    for (const invalid of propertyReferences.invalidIn(value)) {
+      messages.push(`Header "${name}" refers to {{${invalid}}}; property names use uppercase letters, numbers and underscores, e.g. {{CRM_API_KEY}}.`);
     }
   }
   return parsed;

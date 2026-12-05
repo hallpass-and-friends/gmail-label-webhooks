@@ -31,4 +31,19 @@ describe("formatRuleReport", () => {
       "• Rule ID must use lowercase letters.",
     ]);
   });
+
+  it("lists valid rules whose Script properties aren't set", () => {
+    const report = formatRuleReport(
+      { rules: [factories.rule()], errors: [] },
+      [{ rowNumber: 2, ruleId: "work-order-to-jobs", names: ["JOBS_SECRET", "CRM_API_KEY"] }],
+    );
+
+    expect(report.split("\n")).toEqual([
+      "1 valid rule(s), 1 enabled.",
+      "",
+      "Row 2 – work-order-to-jobs: valid, but deliveries will fail until these Script properties are set:",
+      "• JOBS_SECRET",
+      "• CRM_API_KEY",
+    ]);
+  });
 });

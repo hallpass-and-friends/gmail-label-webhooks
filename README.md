@@ -48,6 +48,7 @@ When a delivery fails for good, one email lists what failed and what to do next.
 - **Signed, raw-body verification.** The body is serialized once, signed as UTF-8 bytes, and sent as those same bytes. Receivers verify against the raw body before parsing JSON, with a constant-time comparison. A rule's own headers can never replace the signature headers.
 - **Retries that fit the schedule.** Network errors, 5xx, 408 and 429 retry after 5, 15, 60 and 240 minutes, then fail. Other 4xx responses (a wrong secret, an unknown endpoint) fail at once, since retrying can't fix them.
 - **The office's own replies are ignored** unless a rule ticks **Include our replies**. Each payload carries `direction: "incoming" | "outgoing"`, so a receiving workflow can tell "a customer wrote in" from "we answered".
+- **No credentials in the Sheet.** Signing secrets live in Script properties, and a header value can name one, as in `{"X-Api-Key": "{{CRM_API_KEY}}"}`, filled in only at send time. A missing property is reported by **Check rules** and stops the delivery rather than sending an empty key.
 - **Outside text is never a formula.** Error text from a receiver and email subjects written to the Sheet are stored as plain text, so a response like `=IMPORTDATA(…)` can't run.
 - **One run at a time.** A script lock prevents overlapping runs; each run stops after 4½ minutes to stay inside Apps Script's 6-minute limit and leaves the rest for the next run.
 

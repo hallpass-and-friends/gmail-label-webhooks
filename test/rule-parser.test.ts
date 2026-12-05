@@ -128,4 +128,46 @@ describe("parseRules", () => {
   ])("webhook URL %s → valid: %s", (url, valid) => {
     expect(parseRules(factories.sheet({ webhookUrl: url })).rules).toHaveLength(valid ? 1 : 0);
   });
+
+  it("reports a rule column that appears more than once, with its column letters", () => {
+    const header = [...factories.headerRow, "Label"];
+    const { rules, errors } = parseRules([header]);
+
+    expect(rules).toEqual([]);
+    expect(errors[0]?.messages).toEqual(['Column "Label" appears more than once (columns C and P).']);
+  });
+
+  it("names columns past Z the way the Sheet does", () => {
+    const header = [...factories.headerRow, ...Array.from({ length: 12 }, () => "Notes"), "Label"];
+
+    expect(parseRules([header]).errors[0]?.messages[0]).toContain("columns C and AB");
+  });
+
+  it("allows extra columns it doesn't know, such as Notes", () => {
+    const [header, row] = factories.sheet({});
+
+    expect(parseRules([[...header, "Notes"], [...row, "call Dana first"]]).rules).toHaveLength(1);
+  });
+
+  it.each<[string, string, string]>([
+    ["a space in a header name", '{"X Source":"gmail"}', 'Header name "X Source" isn\'t allowed'],
+    ["a reserved header", '{"x-signature":"forged"}', 'Header "x-signature" is set by the script itself'],
+    ["a line break in a value", '{"X-Note":"a\\r\\nX-Evil: 1"}', 'Header "X-Note" can\'t contain a line break'],
+  ])("rejects %s", (_name, headers, message) => {
+    const { errors } = parseRules(factories.sheet({ headers }));
+
+    expect(errors[0]?.messages[0]).toContain(message);
+  });
+
+  it("reads Include our replies, off by default", () => {
+    expect(parseRules(factories.sheet({})).rules[0]?.includeOurReplies).toBe(false);
+    expect(parseRules(factories.sheet({ includeOurReplies: true })).rules[0]?.includeOurReplies).toBe(true);
+  });
+
+  it("accepts Script property references in header values and rejects malformed ones", () => {
+    expect(parseRules(factories.sheet({ headers: '{"X-Api-Key":"{{CRM_API_KEY}}"}' })).errors).toEqual([]);
+    expect(parseRules(factories.sheet({ headers: '{"X-Api-Key":"{{crm key}}"}' })).errors[0]?.messages[0]).toContain(
+      'Header "X-Api-Key" refers to {{crm key}}',
+    );
+  });
 });

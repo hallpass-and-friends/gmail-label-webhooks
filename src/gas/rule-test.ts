@@ -1,4 +1,4 @@
-import { createDeliveryId, explainMismatch, formatRuleReport, formatRuleTest, parseRules, type IRuleTestMessage } from "../core";
+import { createDeliveryId, explainMismatch, formatRuleReport, formatRuleTest, parseRules, propertyReferences, type IRuleTestMessage } from "../core";
 import { readDeliveries } from "./deliveries-sheet";
 import { getOwnAddresses, listLabelMessages, toSnapshot } from "./gmail-source";
 import { readRuleValues } from "./rules-sheet";
@@ -46,5 +46,6 @@ export function buildSelectedRuleTest(): string {
       };
     });
 
-  return formatRuleTest({ rule, labelFound: found, secretSet: getSecret(rule.secretName) !== null, messages: examined });
+  const missingProperties = propertyReferences.usedBy(rule).filter((name) => getSecret(name) === null);
+  return formatRuleTest({ rule, labelFound: found, missingProperties, messages: examined });
 }

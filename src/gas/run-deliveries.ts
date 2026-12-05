@@ -7,6 +7,7 @@ import {
   logEntries,
   parseRules,
   planNewDeliveries,
+  propertyReferences,
   recordAttempt,
   type IDelivery,
   type ILogEntry,
@@ -178,8 +179,17 @@ function prepareSend(
     snapshots.set(delivery.messageId, snapshot);
   }
 
+  // {{NAME}} references in header values are filled from Script properties only now, at send time.
+  const headers = propertyReferences.resolveHeaders(rule.headers, getSecret);
+  if (headers.kind === "missing") {
+    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Script property ${headers.names.join(", ")} is not set.`, now) };
+  }
+  if (headers.kind === "invalid") {
+    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Header "${headers.header}" would contain a line break after filling in Script properties.`, now) };
+  }
+
   const payload = buildPayload(snapshot, rule, delivery.attempts + 1, now);
-  const request = buildWebhookRequest(payload, rule, (body) => signBody(body, secret));
+  const request = buildWebhookRequest(payload, { ...rule, headers: headers.headers }, (body) => signBody(body, secret));
   return { kind: "ready", send: { delivery, rule, request } };
 }
 
