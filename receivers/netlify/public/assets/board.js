@@ -119,8 +119,17 @@
     firstRender = false;
   }
 
-  function renderDeliveries(tbody, deliveries) {
-    const rows = deliveries.map((record) => {
+  // Rows whose details are open, kept across refreshes so the 5-second update doesn't close them.
+  const openDetails = new Set();
+
+  // With details on (the private view only), each row can expand to show exactly what arrived:
+  // the payload for a signed delivery, or the start of the body for a rejected one.
+  function renderDeliveries(tbody, deliveries, options) {
+    const withDetails = Boolean(options && options.details);
+    const columns = withDetails ? 7 : 6;
+    const rows = [];
+    for (const record of deliveries) {
+      const key = `${record.receivedAt}|${record.deliveryId}`;
       const row = element("tr");
       row.append(element("td", null, time(record.receivedAt)));
       row.append(element("td", null, record.endpoint));
@@ -128,12 +137,43 @@
       row.append(element("td", `badge ${record.signatureValid ? "good" : "bad"}`, record.signatureValid ? "Valid" : "Rejected"));
       row.append(element("td", null, record.duplicate ? "Yes" : "No"));
       row.append(element("td", null, record.attempt === null ? "" : String(record.attempt)));
-      return row;
-    });
+      rows.push(row);
+
+      if (withDetails) {
+        const open = openDetails.has(key);
+        const cell = element("td");
+        const button = element("button", "details-toggle", open ? "Hide" : "Show");
+        button.type = "button";
+        button.setAttribute("aria-expanded", String(open));
+        cell.append(button);
+        row.append(cell);
+
+        const detailRow = element("tr", "detail-row");
+        detailRow.hidden = !open;
+        const detailCell = element("td");
+        detailCell.colSpan = columns;
+        detailCell.append(element("p", "detail-label", record.signatureValid ? "Payload as received" : "Start of the rejected body (never parsed)"));
+        detailCell.append(element("pre", null, record.signatureValid ? JSON.stringify(record.payload, null, 2) : record.bodyPreview || ""));
+        detailRow.append(detailCell);
+        rows.push(detailRow);
+
+        button.addEventListener("click", function () {
+          const show = detailRow.hidden;
+          detailRow.hidden = !show;
+          button.textContent = show ? "Hide" : "Show";
+          button.setAttribute("aria-expanded", String(show));
+          if (show) {
+            openDetails.add(key);
+          } else {
+            openDetails.delete(key);
+          }
+        });
+      }
+    }
     if (rows.length === 0) {
       const row = element("tr");
       const cell = element("td", null, "No deliveries yet.");
-      cell.colSpan = 6;
+      cell.colSpan = columns;
       row.append(cell);
       rows.push(row);
     }

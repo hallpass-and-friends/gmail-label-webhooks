@@ -4,18 +4,27 @@
 //   node receivers/scripts/endpoints.mjs list
 //   node receivers/scripts/endpoints.mjs create <name> [--label "Acme Plumbing"] [--kind job|alert|bookkeeping|generic]
 //                                              [--public] [--days 14] [--secret <existing secret>]
+//   node receivers/scripts/endpoints.mjs rotate-key <name>     (new view key; the signing secret is unchanged)
 //   node receivers/scripts/endpoints.mjs delete <name>
 const { RECEIVER_URL, ADMIN_TOKEN } = process.env;
 const [command, name, ...options] = process.argv.slice(2);
+const knownCommands = ["list", "create", "rotate-key", "delete"];
 
-if (!RECEIVER_URL || !ADMIN_TOKEN || !["list", "create", "delete"].includes(command) || (command !== "list" && !name)) {
-  //identify the error
-  if (!RECEIVER_URL) { console.error("Missing RECEIVER_URL environmental variable"); }
-  else if (!ADMIN_TOKEN) { console.error("Missing ADMIN_TOKEN environmental variable"); }
-  else if (!["list", "create", "delete"].includes(command)) { console.error(`Unknown command "${command}"`); }
-  else if (command !== "list" && !name) { console.error(`The command "${command}" requires the <name> parameter`)}
+if (!RECEIVER_URL || !ADMIN_TOKEN || !knownCommands.includes(command) || (command !== "list" && !name)) {
   
-  console.error("Usage: RECEIVER_URL=… ADMIN_TOKEN=… node endpoints.mjs list | create <name> [options] | delete <name>");
+  //identify the error
+  if (!RECEIVER_URL) {
+    console.error("Missing RECEIVER_URL environment variable");
+  } else if (!ADMIN_TOKEN) {
+    console.error("Missing ADMIN_TOKEN environment variable");
+  } else if (!command) {
+    console.error("Missing command");
+  } else if (!knownCommands.includes(command)) {
+    console.error(`Unknown command "${command}"`);
+  } else if (command !== "list" && !name) {
+    console.error(`The command "${command}" requires the <name> parameter`);
+  } 
+  console.error("Usage: RECEIVER_URL=… ADMIN_TOKEN=… node endpoints.mjs list | create <name> [options] | rotate-key <name> | delete <name>");
   process.exit(1);
 }
 
@@ -30,6 +39,10 @@ if (!response.ok) {
 
 if (command === "create") {
   printCreated(body);
+} else if (command === "rotate-key") {
+  console.log(`New view key for ${body.name}: ${body.viewKey}`);
+  console.log(`  View page: ${body.viewUrl}`);
+  console.log("  The previous view key no longer works; the signing secret is unchanged.");
 } else {
   console.log(JSON.stringify(body, null, 2));
 }
@@ -38,6 +51,9 @@ function send() {
   const headers = { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" };
   if (command === "list") {
     return fetch(`${baseUrl}/admin/endpoints`, { headers });
+  }
+  if (command === "rotate-key") {
+    return fetch(`${baseUrl}/admin/endpoints/${name}/view-key`, { method: "POST", headers });
   }
   if (command === "delete") {
     return fetch(`${baseUrl}/admin/endpoints/${name}`, { method: "DELETE", headers });

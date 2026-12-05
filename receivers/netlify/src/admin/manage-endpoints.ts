@@ -7,6 +7,8 @@ const dayInMs = 24 * 60 * 60 * 1000;
 export interface IAdminRequest {
   method: string;
   name: string | null;
+  // True for POST /admin/endpoints/{name}/view-key, which issues a new view key.
+  rotateViewKey?: boolean;
   body: unknown;
   authorization: string | null;
 }
@@ -21,7 +23,7 @@ interface ICreateRequest {
 }
 
 // Admin API for endpoints, protected by ADMIN_TOKEN (Authorization: Bearer <token>).
-// GET lists, POST creates, DELETE removes an endpoint with its deliveries.
+// GET lists, POST creates, POST …/{name}/view-key issues a new view key, DELETE removes an endpoint with its deliveries.
 export async function manageEndpoints(
   request: IAdminRequest,
   adminToken: string | undefined,
@@ -36,13 +38,16 @@ export async function manageEndpoints(
   if (request.method === "GET") {
     return { status: 200, body: { endpoints: await listSummaries(deps) } };
   }
-  if (request.method === "POST") {
+  if (request.method === "POST" && request.rotateViewKey && request.name) {
+    return rotateViewKey(request.name, baseUrl, deps);
+  }
+  if (request.method === "POST" && !request.name) {
     return createEndpoint(request.body, baseUrl, deps);
   }
   if (request.method === "DELETE" && request.name) {
     return deleteEndpoint(request.name, deps);
   }
-  return { status: 405, body: { error: "Use GET, POST, or DELETE /admin/endpoints/{name}." } };
+  return { status: 405, body: { error: "Use GET, POST, POST /admin/endpoints/{name}/view-key, or DELETE /admin/endpoints/{name}." } };
 }
 
 // Never includes the signing secret or the view key hash.
@@ -95,6 +100,21 @@ async function createEndpoint(body: unknown, baseUrl: string, deps: IReceiverDep
       expiresAt: config.expiresAt,
     },
   };
+}
+
+// For a lost or leaked view key. The old key stops working at once; the signing secret is unchanged,
+// so the client's Script Properties keep working.
+async function rotateViewKey(name: string, baseUrl: string, deps: IReceiverDependencies): Promise<IReceiverResponse> {
+  const config = await deps.endpoints.get(name);
+  if (!config) {
+    return { status: 404, body: { error: `Endpoint "${name}" does not exist.` } };
+  }
+  if (config.visibility !== "private") {
+    return { status: 400, body: { error: `Endpoint "${name}" is public; public endpoints have no view key.` } };
+  }
+  const viewKey = accessKeys.newViewKey();
+  await deps.endpoints.save({ ...config, viewKeyHash: accessKeys.hash(viewKey) });
+  return { status: 200, body: { name, viewKey, viewUrl: `${baseUrl}/view.html?endpoint=${name}` } };
 }
 
 async function deleteEndpoint(name: string, deps: IReceiverDependencies): Promise<IReceiverResponse> {

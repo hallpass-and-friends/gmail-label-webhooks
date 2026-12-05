@@ -87,7 +87,6 @@ describe("receiveDelivery with expiring endpoints", () => {
   });
 });
 
-
 describe("follow-up after a delivery is accepted", () => {
   it("runs once for a new delivery, not for its duplicate, and never fails the delivery", async () => {
     const deps = await receiverSetup.dependencies();

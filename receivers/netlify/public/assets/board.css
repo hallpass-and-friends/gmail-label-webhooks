@@ -354,3 +354,28 @@ td.id {
 .unlock button {
   justify-self: start;
 }
+
+.details-toggle {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8125rem;
+}
+
+.detail-row td {
+  background: #f6f8f9;
+}
+
+.detail-label {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.detail-row pre {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -97,6 +97,27 @@ describe("manageEndpoints", () => {
     expect((await manageEndpoints(admin({ method: "POST", body }), adminToken, baseUrl, deps)).status).toBe(status);
   });
 
+  it("issues a new view key: the old one stops working, the secret stays the same", async () => {
+    const deps = await receiverSetup.dependencies([privateEndpoint()]);
+    const rotated = await manageEndpoints(admin({ method: "POST", name: "acme-check", rotateViewKey: true }), adminToken, baseUrl, deps);
+    const { viewKey } = rotated.body as { viewKey: string };
+
+    expect(rotated.status).toBe(200);
+    expect(rotated.body).toMatchObject({ name: "acme-check", viewUrl: "https://receiver.example/view.html?endpoint=acme-check" });
+    expect((await viewEndpoint("acme-check", receiverSetup.viewKey, deps)).status).toBe(401);
+    expect((await viewEndpoint("acme-check", viewKey, deps)).status).toBe(200);
+    expect((await deps.endpoints.get("acme-check"))?.secret).toBe(vectors.secret);
+  });
+
+  it.each<[string, string, number]>([
+    ["a public endpoint", "jobs", 400],
+    ["an unknown endpoint", "nobody", 404],
+  ])("refuses to rotate the view key of %s", async (_name, name, status) => {
+    const deps = await receiverSetup.dependencies();
+
+    expect((await manageEndpoints(admin({ method: "POST", name, rotateViewKey: true }), adminToken, baseUrl, deps)).status).toBe(status);
+  });
+
   it("deletes an endpoint together with its deliveries", async () => {
     const deps = await receiverSetup.dependencies([privateEndpoint()]);
     await receiveDelivery(receiverSetup.signedDelivery({ endpoint: "acme-check" }), deps);

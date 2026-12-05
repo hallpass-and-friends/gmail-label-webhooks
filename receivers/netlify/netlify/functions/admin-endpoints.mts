@@ -7,6 +7,7 @@ export default async function handler(request: Request, context: Context): Promi
     {
       method: request.method,
       name: context.params.name ?? null,
+      rotateViewKey: new URL(request.url).pathname.endsWith("/view-key"),
       body: request.method === "POST" ? await request.json().catch(() => null) : null,
       authorization: request.headers.get("authorization"),
     },
@@ -18,6 +19,6 @@ export default async function handler(request: Request, context: Context): Promi
 }
 
 export const config: Config = {
-  path: ["/admin/endpoints", "/admin/endpoints/:name"],
+  path: ["/admin/endpoints", "/admin/endpoints/:name", "/admin/endpoints/:name/view-key"],
   method: ["GET", "POST", "DELETE"],
 };

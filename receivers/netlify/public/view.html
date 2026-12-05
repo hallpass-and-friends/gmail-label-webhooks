@@ -51,7 +51,7 @@
           <h2 id="technical-heading">Deliveries</h2>
           <p>
             A valid signature means your Script Properties hold the right secret. A rejected row means the secret is
-            wrong or the request was changed on the way.
+            wrong or the request was changed on the way. Show opens exactly what arrived.
           </p>
           <div class="table-wrap">
             <table>
@@ -63,6 +63,7 @@
                   <th scope="col">Signature</th>
                   <th scope="col">Duplicate</th>
                   <th scope="col">Attempt</th>
+                  <th scope="col">Details</th>
                 </tr>
               </thead>
               <tbody id="deliveries"></tbody>
@@ -120,7 +121,7 @@
               : "This endpoint does not expire.";
             document.getElementById("columns").hidden = body.endpoint.kind === "generic";
             DispatchBoard.renderBoard(document.getElementById("board"), body.board);
-            DispatchBoard.renderDeliveries(document.getElementById("deliveries"), body.deliveries);
+            DispatchBoard.renderDeliveries(document.getElementById("deliveries"), body.deliveries, { details: true });
             results.hidden = false;
             updated.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
             return true;
