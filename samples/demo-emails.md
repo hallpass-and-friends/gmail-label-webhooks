@@ -1,6 +1,6 @@
 # Demo emails
 
-Emails to send to the demo mailbox from two other accounts (here "account A" and "account B"), and the label to apply to each. Together they exercise every sample rule in `rules.tsv`, every column of the dispatch board, the Slack alert, the Replied stamp and **Test selected rule**. Tidewater Home Services and its customers are fictional; use the text as written.
+Emails to send to the demo mailbox from two other accounts (here "account A" and "account B"), and the label to apply to each. Most are labeled by hand, the way an office manager uses judgment; #8 is labeled by a Gmail filter as it arrives, the way email that only needs processing is handled. Together they exercise every sample rule in `rules.tsv`, every column of the dispatch board, the Slack alert, the Replied stamp and **Test selected rule**. Tidewater Home Services and its customers are fictional; use the text as written.
 
 | # | From | Subject | Label(s) | What it shows |
 | --- | --- | --- | --- | --- |
@@ -11,8 +11,11 @@ Emails to send to the demo mailbox from two other accounts (here "account A" and
 | 5 | B | Question about my invoice (no attachment) | Invoice | **Test selected rule** on invoice-to-books: "has no attachment" |
 | 6 | A | How much to re-pipe a bathroom? | Estimate Request | Nothing is sent (the rule is off); **Test selected rule** shows it would match, and warns about the missing CRM properties |
 | 7 | Demo mailbox | Reply to #1 | (already labeled) | The **Replied** stamp on slip #1 |
+| 8 | B | Order receipt #58213 | Receipt (applied by a Gmail filter) | Processed without being read: a bookkeeping slip, then the email is marked read and archived |
 
-Send 1–6 first, label them, and choose **Run now**. Then send the reply (#7) from the demo mailbox and choose **Run now** again.
+**Before sending anything,** create the Gmail filter for #8 in the demo mailbox: **Settings → See all settings → Filters and Blocked Addresses → Create a new filter**. In **Subject**, enter `Order receipt`. Choose **Create filter**, tick **Apply the label: Receipt**, and choose **Create filter** again. Don't tick **Skip the Inbox**: the rule archives the email only after it has been delivered, so an email that fails to deliver stays in sight.
+
+Send 1–6 and 8, label 1–6 by hand (8 is labeled by the filter), and choose **Run now**. Then send the reply (#7) from the demo mailbox and choose **Run now** again.
 
 ## 1. Repair request: leaking water heater
 
@@ -64,3 +67,13 @@ Attach any small PDF and rename it `INV-1042.pdf`.
 ## 7. Reply to #1 (from the demo mailbox)
 
 > Hi Dana, thanks for letting us know. A technician will be there tomorrow between 9 and 11.
+
+## 8. Order receipt #58213
+
+From account B. Don't label it; the filter does.
+
+> Thanks for your order.
+>
+> Order #58213: 2 × 3/4" copper elbows, 1 × 40-gallon water heater anode rod. Total $86.40, charged to the card on file.
+>
+> Coast Plumbing Supply

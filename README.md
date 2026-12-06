@@ -2,7 +2,7 @@
 
 Label an email in Gmail and the right system hears about it: a work order in the job system, an alert in Slack, a copy for the bookkeeper. Rules live in a Google Sheet the office can edit, deliveries are signed and retried, and every outcome is logged, all without a monthly subscription to an automation tool.
 
-Built for a fictional client, **Tidewater Home Services**, a 14-person home repair company whose office manager sorts a shared inbox with Gmail labels and was re-typing each labeled email into other systems.
+Built for a fictional client, **Tidewater Home Services**, a 14-person home repair company whose office manager spent her mornings in a shared inbox. Some email needs her judgment (is this a work order? is it urgent?); much of it only needs to end up somewhere else, such as supplier receipts for the bookkeeper. She labels the first kind by hand, Gmail filters label the second, and both reach the right system without being re-typed.
 
 **Live demo:** [Tidewater dispatch board](https://<site>.netlify.app) — emails labeled in a demo mailbox appear here as work orders, urgent alerts and bookkeeping copies. **Video:** _(coming)_.
 
@@ -10,7 +10,7 @@ Built for a fictional client, **Tidewater Home Services**, a 14-person home repa
 
 ```mermaid
 flowchart LR
-  A[Office labels an email in Gmail] --> B[Apps Script runs every 5 minutes]
+  A[Office or a Gmail filter<br/>labels an email] --> B[Apps Script runs every 5 minutes]
   R[(Rules tab<br/>in Google Sheets)] --> B
   B -->|signed HTTPS POST| C[Webhook receiver]
   B --> D[(Deliveries and Log tabs)]
@@ -48,7 +48,8 @@ When a delivery fails for good, one email lists what failed and what to do next.
 - **One delivery per message per rule.** The delivery ID is `messageId:ruleId`. Matching is per message because Gmail labels whole threads.
 - **At-least-once delivery with an idempotency key.** New deliveries are written to the Deliveries tab before anything is sent, so a crash can't lose one. If the script stops after a request goes out but before the tab is updated, the next run sends it again with the same `X-Delivery-Id`, and the receiver flags it as a duplicate. Processing is effectively once; the transport itself is not literally exactly-once, and doesn't claim to be.
 - **Signed, raw-body verification.** The body is serialized once, signed as UTF-8 bytes, and sent as those same bytes. Receivers verify against the raw body before parsing JSON, with a constant-time comparison. A rule's own headers can never replace the signature headers.
-- **Retries that fit the schedule.** Network errors, 5xx, 408 and 429 retry after 5, 15, 60 and 240 minutes, then fail. Other 4xx responses (a wrong secret, an unknown endpoint) fail at once, since retrying can't fix them.
+- **Retries that fit the schedule.** Network errors, 5xx, 408 and 429 retry after 5, 15, 60 and 240 minutes, then fail. Redirects (3xx) and other 4xx responses (a moved URL, a wrong secret, an unknown endpoint) fail at once, since retrying can't fix them. Redirects aren't followed, so a signed request only ever goes to the URL in the rule.
+- **Email that only needs processing never needs reading.** A Gmail filter applies the label, and the rule's after-success actions mark the email read, label it and archive the thread. Archiving waits until delivery succeeds, and skips a thread that has a newer message, because Gmail archives whole conversations.
 - **The office's own replies are ignored** unless a rule ticks **Include our replies**. Each payload carries `direction: "incoming" | "outgoing"`, so a receiving workflow can tell "a customer wrote in" from "we answered".
 - **No credentials in the Sheet.** Signing secrets live in Script properties, and a header value can name one, as in `{"X-Api-Key": "{{CRM_API_KEY}}"}`, filled in only at send time. A missing property is reported by **Check rules** and stops the delivery rather than sending an empty key.
 - **Outside text is never a formula.** Error text from a receiver and email subjects written to the Sheet are stored as plain text, so a response like `=IMPORTDATA(…)` can't run.

@@ -1,4 +1,5 @@
-work-order-to-jobs	TRUE	Work Order				Any		https://YOUR-SITE.netlify.app/hooks/jobs	JOBS_SECRET		text	Sent/Work Order	FALSE	TRUE
-urgent-to-slack	TRUE	Urgent				Any	24	https://YOUR-SITE.netlify.app/hooks/slack	SLACK_SECRET		snippet		FALSE	FALSE
-invoice-to-books	TRUE	Invoice		invoice|inv[- ]?\d+		Yes		https://YOUR-SITE.netlify.app/hooks/books	BOOKS_SECRET		none	Sent/Invoice	TRUE	FALSE
-estimate-to-crm	FALSE	Estimate Request				Any		https://crm.example.com/hooks/leads	CRM_SECRET	{"X-Api-Key":"{{CRM_API_KEY}}"}	snippet		FALSE	FALSE
+work-order-to-jobs	TRUE	Work Order				Any		https://YOUR-SITE.netlify.app/hooks/jobs	JOBS_SECRET		text	Sent/Work Order	FALSE	TRUE	FALSE
+urgent-to-slack	TRUE	Urgent				Any	24	https://YOUR-SITE.netlify.app/hooks/slack	SLACK_SECRET		snippet		FALSE	FALSE	FALSE
+invoice-to-books	TRUE	Invoice		invoice|inv[- ]?\d+		Yes		https://YOUR-SITE.netlify.app/hooks/books	BOOKS_SECRET		none	Sent/Invoice	TRUE	FALSE	TRUE
+receipt-to-books	TRUE	Receipt				Any		https://YOUR-SITE.netlify.app/hooks/books	BOOKS_SECRET		snippet	Sent/Receipt	TRUE	FALSE	TRUE
+estimate-to-crm	FALSE	Estimate Request				Any		https://crm.example.com/hooks/leads	CRM_SECRET	{"X-Api-Key":"{{CRM_API_KEY}}"}	snippet		FALSE	FALSE	FALSE

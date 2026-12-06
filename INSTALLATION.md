@@ -104,7 +104,7 @@ Six PASS lines means the receiver verifies signatures, flags duplicates and reje
 ## 5. Rules and a first delivery
 
 1. Open `samples/rules.tsv` in a text editor, copy everything, and paste it into the Rules tab at cell **A2**. Replace `YOUR-SITE` in the webhook URLs with your Netlify site (or use your own endpoints). The `estimate-to-crm` rule is switched off on purpose: it shows how **Check rules** reports Script properties that aren't set. To see how it reports mistakes, paste `samples/rules-with-errors.tsv` instead, then delete its last three rows.
-2. In Gmail, create the labels the rules use: **Work Order**, **Urgent**, **Invoice** and **Estimate Request**.
+2. In Gmail, create the labels the rules use: **Work Order**, **Urgent**, **Invoice**, **Receipt** and **Estimate Request**. For `receipt-to-books`, also create the Gmail filter described at the top of `samples/demo-emails.md`, which labels order receipts as they arrive.
 3. From another account, send the mailbox an email and apply a label. `samples/demo-emails.md` has a ready-made set that exercises every rule and the whole dispatch board.
 4. Choose **Webhook Rules → Run now** and approve the permission prompt. Run it again: the summary should show the new delivery as sent, and the Deliveries and Log tabs show it (and, with the receiver, the dispatch board).
 5. Turn on **Webhook Rules → Automatic runs → Turn on (every 5 minutes)**.

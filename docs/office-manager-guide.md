@@ -16,6 +16,17 @@ When you put a label on an email in Gmail, the spreadsheet sends it to the right
 
 Label emails in Gmail the way you already do. That's all. Within 5 minutes, each labeled email is sent wherever its rules say.
 
+## Let Gmail label the routine ones
+
+Some email needs your judgment: is this a work order, is it urgent? Some only needs to be passed along: supplier receipts, shipping notices, statements. For those, let a Gmail filter apply the label as the email arrives, and let the rule tidy up after it's sent.
+
+1. In Gmail, open **Settings → See all settings → Filters and Blocked Addresses → Create a new filter**.
+2. Describe the emails, for example **From** `orders@supplier.com` or **Subject** `Order receipt`, then choose **Create filter**.
+3. Tick **Apply the label** and pick the label your rule watches. Leave **Skip the Inbox** unticked.
+4. In the rule's row, tick **Mark read** and **Archive**.
+
+Each receipt is now sent, marked read and moved out of the inbox without you opening it. If one can't be sent, it stays in your inbox and you get an email about it, so nothing disappears unhandled.
+
 To check on an email, find it in the **Log** tab; the Email column links straight to it in Gmail.
 
 ## Add a rule
@@ -47,6 +58,7 @@ To check on an email, find it in the **Log** tab; the Email column links straigh
 | After success | A label to add once the email is sent | `Sent/Work Order` |
 | Mark read | Tick to mark the email as read once it's sent | ☐ |
 | Include our replies | Tick to also send the office's own replies in the thread | ☐ |
+| Archive | Tick to move the conversation out of the inbox once it's sent (kept in the inbox if a newer email has arrived in it) | ☐ |
 
 Capital letters don't matter in Label, From contains, Subject regex or Body contains.
 
@@ -70,6 +82,7 @@ If a delivery fails for good, you get **one email** listing what failed and why.
 | The error says | What it means | Fix |
 | --- | --- | --- |
 | `HTTP 404` | The webhook URL is wrong | Correct the Webhook URL |
+| `HTTP 301`, `302`, `307` or `308` | The receiving system moved to another address | Ask for the new URL and put it in Webhook URL |
 | `HTTP 401` | The secret doesn't match | Ask whoever set up the system to check the secret |
 | `HTTP 500` or `503`, after several tries | The receiving system was down for hours | Check it's back up, then retry |
 | Script property … is not set | A secret or key is missing from the script's settings | Ask whoever set up the system to add it |
@@ -85,6 +98,7 @@ Short outages fix themselves: a delivery that fails is tried again after 5, 15, 
 - **Run now** sends anything waiting straight away, if you don't want to wait for the next 5-minute run.
 - **Automatic runs** must be on for the script to run by itself. **Webhook Rules → Automatic runs → Status** tells you.
 - **Your own replies** are ignored unless a rule ticks **Include our replies**.
+- **Archived emails aren't gone.** They keep their labels, so you can find them under the label in Gmail, or through the Log tab's links. If someone replies to an archived conversation, Gmail puts it back in your inbox.
 - Don't rename the **Rules**, **Deliveries** or **Log** tabs, and don't edit Deliveries or Log; the script relies on them.
 - Never type passwords or keys into the spreadsheet. Secrets live in the script's settings; ask whoever set it up.
 - You can rearrange the columns or add your own (such as Notes). If the script reports a missing column, choose **Set up sheet**; it only adds what's missing.
