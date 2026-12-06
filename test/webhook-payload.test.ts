@@ -39,6 +39,11 @@ describe("buildPayload", () => {
     expect("bodyText" in message).toBe(hasBodyText);
   });
 
+  it("tells the receiver whether the message came in or was sent by this mailbox", () => {
+    expect(buildPayload(factories.message(), factories.rule(), 1, sentAt).message.direction).toBe("incoming");
+    expect(buildPayload(factories.message({ direction: "outgoing" }), factories.rule(), 1, sentAt).message.direction).toBe("outgoing");
+  });
+
   it("collapses whitespace in the snippet and cuts long bodies at a word", () => {
     const longBody = `Line one.\n\n  Line two.   ${"word ".repeat(60)}`;
     const { message } = buildPayload(factories.message({ plainBody: longBody }), factories.rule(), 1, sentAt);

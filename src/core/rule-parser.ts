@@ -134,6 +134,7 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
   const hasAttachment = readBoolean(read("hasAttachment"), "Has attachment", messages);
   const markRead = readBoolean(read("markRead"), "Mark read", messages) ?? false;
   const includeOurReplies = readBoolean(read("includeOurReplies"), "Include our replies", messages) ?? false;
+  const archive = readBoolean(read("archive"), "Archive", messages) ?? false;
   const withinHours = readPositiveNumber(read("withinHours"), "Within hours", messages);
 
   if (messages.length > 0) {
@@ -158,6 +159,7 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
       afterSuccessLabel: cellValue.optionalText(read("afterSuccessLabel")),
       markRead,
       includeOurReplies,
+      archive,
       rowNumber,
     },
   };

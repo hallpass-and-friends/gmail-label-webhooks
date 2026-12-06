@@ -19,6 +19,8 @@ export interface IRule {
   markRead: boolean;
   // Off by default: messages this mailbox sent itself are ignored unless a rule opts in.
   includeOurReplies: boolean;
+  // Archives the thread after a successful delivery, unless a newer message has arrived in it since.
+  archive: boolean;
   rowNumber: number;
 }
 

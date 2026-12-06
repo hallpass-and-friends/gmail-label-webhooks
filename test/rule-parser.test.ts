@@ -130,15 +130,15 @@ describe("parseRules", () => {
   });
 
   it("reports a rule column that appears more than once, with its column letters", () => {
-    const header = [...factories.headerRow, "Label"];
+    const header = [...headerWithNotesUpTo(19), "Label"];
     const { rules, errors } = parseRules([header]);
 
     expect(rules).toEqual([]);
-    expect(errors[0]?.messages).toEqual(['Column "Label" appears more than once (columns C and P).']);
+    expect(errors[0]?.messages).toEqual(['Column "Label" appears more than once (columns C and T).']);
   });
 
   it("names columns past Z the way the Sheet does", () => {
-    const header = [...factories.headerRow, ...Array.from({ length: 12 }, () => "Notes"), "Label"];
+    const header = [...headerWithNotesUpTo(27), "Label"];
 
     expect(parseRules([header]).errors[0]?.messages[0]).toContain("columns C and AB");
   });
@@ -159,6 +159,11 @@ describe("parseRules", () => {
     expect(errors[0]?.messages[0]).toContain(message);
   });
 
+  it("reads Archive, off by default", () => {
+    expect(parseRules(factories.sheet({})).rules[0]?.archive).toBe(false);
+    expect(parseRules(factories.sheet({ archive: true })).rules[0]?.archive).toBe(true);
+  });
+
   it("reads Include our replies, off by default", () => {
     expect(parseRules(factories.sheet({})).rules[0]?.includeOurReplies).toBe(false);
     expect(parseRules(factories.sheet({ includeOurReplies: true })).rules[0]?.includeOurReplies).toBe(true);
@@ -171,3 +176,10 @@ describe("parseRules", () => {
     );
   });
 });
+
+
+// Pads the header row with Notes columns to a fixed width, so a duplicate column's letter
+// doesn't change every time a rule column is added.
+function headerWithNotesUpTo(width: number): string[] {
+  return [...factories.headerRow, ...Array.from({ length: width - factories.headerRow.length }, () => "Notes")];
+}

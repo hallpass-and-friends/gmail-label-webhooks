@@ -129,7 +129,7 @@ If your endpoint authenticates with an API key or bearer token instead, you can 
 | Any `2xx` | Records the delivery as sent. The response body is ignored. |
 | `408`, `429`, any `5xx`, a timeout or no response | Tries again after 5, 15, 60 and 240 minutes, then marks it failed and emails the mailbox owner |
 | Any other `4xx` (e.g. `400`, `401`, `404`) | Marks it failed at once: the request itself is wrong, so retrying can't help |
-| `3xx` | Redirects are not followed. Treated as a failure and retried; use the final URL in the rule instead. |
+| `3xx` | Redirects are not followed and not retried; the delivery fails at once. Use the final URL in the rule, then choose Retry failed deliveries. |
 
 The first 200 characters of a non-2xx response body are shown to the office in the Log, so a short, plain explanation such as `Unknown customer account` helps them fix it.
 

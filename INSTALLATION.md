@@ -2,6 +2,16 @@
 
 Setting up the script, a webhook receiver, and the demo. Allow about an hour the first time.
 
+## Quick start: copy the template
+
+To try the script without building anything, open the [template spreadsheet](<template-link>) and choose **Make a copy**. The copy includes the script. Then:
+
+1. In the copy, open **Extensions → Apps Script → Project Settings → Script properties** and add your signing secrets (step 3 below).
+2. Change the webhook URLs in the Rules tab to your endpoints.
+3. Choose **Webhook Rules → Run now** and approve the permission prompt, then turn on **Automatic runs**.
+
+A copy starts with no secrets and no schedule; those are yours to set. To change the code itself, follow the full steps below.
+
 ## What you need
 
 - **A Google account for the mailbox the script will read.** For a demo or a trial, use a dedicated test account, not a personal or production mailbox.
@@ -93,9 +103,9 @@ Six PASS lines means the receiver verifies signatures, flags duplicates and reje
 
 ## 5. Rules and a first delivery
 
-1. Paste `samples/sample-rules.tsv` into the Rules tab at cell **A2**, and change the webhook URLs to your endpoints: `https://<site>.netlify.app/hooks/<endpoint>` if you set up the receiver, otherwise your own. Delete the deliberately broken rows once you have seen what **Check rules** says about them.
-2. In Gmail, create the labels the rules use (for example **Work Order** and **Urgent**).
-3. From another account, send the mailbox an email and apply a label.
+1. Open `samples/rules.tsv` in a text editor, copy everything, and paste it into the Rules tab at cell **A2**. Replace `YOUR-SITE` in the webhook URLs with your Netlify site (or use your own endpoints). The `estimate-to-crm` rule is switched off on purpose: it shows how **Check rules** reports Script properties that aren't set. To see how it reports mistakes, paste `samples/rules-with-errors.tsv` instead, then delete its last three rows.
+2. In Gmail, create the labels the rules use: **Work Order**, **Urgent**, **Invoice** and **Estimate Request**.
+3. From another account, send the mailbox an email and apply a label. `samples/demo-emails.md` has a ready-made set that exercises every rule and the whole dispatch board.
 4. Choose **Webhook Rules → Run now** and approve the permission prompt. Run it again: the summary should show the new delivery as sent, and the Deliveries and Log tabs show it (and, with the receiver, the dispatch board).
 5. Turn on **Webhook Rules → Automatic runs → Turn on (every 5 minutes)**.
 

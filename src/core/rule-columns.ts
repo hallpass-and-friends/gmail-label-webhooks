@@ -21,4 +21,5 @@ export const ruleColumns = {
   markRead: "Mark read",
   // New columns go last, so Set up sheet can add them to an existing tab without moving any data.
   includeOurReplies: "Include our replies",
+  archive: "Archive",
 } as const satisfies Record<RuleColumnKey, string>;

@@ -77,8 +77,9 @@ export function reviveDelivery(delivery: IDelivery, now: Date): IDelivery {
   return { ...delivery, status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now };
 }
 
-// 4xx means the request itself is wrong (bad secret, unknown endpoint), so retrying can't help,
-// except 408 (timeout) and 429 (rate limited), which are worth another try like 5xx and network errors.
+// 3xx and 4xx mean the request itself is wrong (a moved URL, bad secret, unknown endpoint), so retrying
+// can't help. Redirects aren't followed because the signature header would go wherever the Location says.
+// 408 (timeout) and 429 (rate limited) are worth another try, like 5xx and network errors.
 function classifyOutcome({ statusCode }: IAttemptOutcome): "success" | "retryable" | "permanent" {
   if (statusCode === null) {
     return "retryable";
@@ -86,7 +87,7 @@ function classifyOutcome({ statusCode }: IAttemptOutcome): "success" | "retryabl
   if (statusCode >= 200 && statusCode < 300) {
     return "success";
   }
-  if (statusCode >= 400 && statusCode < 500 && statusCode !== 408 && statusCode !== 429) {
+  if (statusCode >= 300 && statusCode < 500 && statusCode !== 408 && statusCode !== 429) {
     return "permanent";
   }
   return "retryable";

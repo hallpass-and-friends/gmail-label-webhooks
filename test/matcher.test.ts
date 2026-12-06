@@ -85,3 +85,12 @@ describe("explainMismatch", () => {
     ]);
   });
 });
+
+describe("our replies", () => {
+  const reply = factories.message({ direction: "outgoing" });
+
+  it("ignores messages sent from this mailbox unless the rule includes our replies", () => {
+    expect(explainMismatch(reply, factories.rule(), now)).toEqual(["sent from this mailbox (Include our replies is off)"]);
+    expect(matchesRule(reply, factories.rule({ includeOurReplies: true }), now)).toBe(true);
+  });
+});

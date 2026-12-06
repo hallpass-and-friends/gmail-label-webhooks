@@ -45,6 +45,8 @@ function rule(overrides: Partial<IRule> = {}): IRule {
     includeBody: "snippet",
     afterSuccessLabel: null,
     markRead: false,
+    includeOurReplies: false, //ADDED
+    archive: false,
     rowNumber: 2,
     ...overrides,
   };
@@ -61,6 +63,7 @@ function message(overrides: Partial<IMessageSnapshot> = {}): IMessageSnapshot {
     labels: ["Work Order"],
     plainBody: "Hi, our water heater started leaking this morning. Address: 12 Bay St.",
     attachments: [],
+    direction: "incoming", //ADDED
     ...overrides,
   };
 }

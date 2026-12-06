@@ -46,6 +46,8 @@ describe("delivery state", () => {
     ["429 rate limited", 429, "pending"],
     ["401 bad signature", 401, "dead"],
     ["404 unknown endpoint", 404, "dead"],
+    ["301 moved permanently", 301, "dead"],
+    ["307 temporary redirect", 307, "dead"],
   ])("after %s the delivery is %s", (_name, statusCode, expected) => {
     expect(recordAttempt(newDelivery(), { statusCode, error: "x" }, start).status).toBe(expected);
   });

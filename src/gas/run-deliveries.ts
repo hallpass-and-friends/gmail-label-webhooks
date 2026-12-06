@@ -195,7 +195,7 @@ function prepareSend(
 
 // A failed label or mark-read is logged, never allowed to undo a delivery that already succeeded.
 function applyAfterSuccess(delivery: IDelivery, rule: IRule): void {
-  if (rule.afterSuccessLabel === null && !rule.markRead) {
+  if (rule.afterSuccessLabel === null && !rule.markRead && !rule.archive) {
     return;
   }
   try {
@@ -207,8 +207,21 @@ function applyAfterSuccess(delivery: IDelivery, rule: IRule): void {
     if (rule.markRead) {
       message.markRead();
     }
+    if (rule.archive) {
+      archiveIfLatest(message);
+    }
   } catch (error) {
     console.warn(`After-success actions failed for ${delivery.deliveryId}: ${String(error)}`);
+  }
+}
+
+// Gmail archives whole threads, so a thread is left in the inbox when a newer message has arrived
+// since this one; otherwise a customer's follow-up would disappear along with the message we handled.
+function archiveIfLatest(message: GoogleAppsScript.Gmail.GmailMessage): void {
+  const thread = message.getThread();
+  const messages = thread.getMessages();
+  if (messages[messages.length - 1]?.getId() === message.getId()) {
+    thread.moveToArchive();
   }
 }
 
