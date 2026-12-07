@@ -4,7 +4,7 @@ Label an email in Gmail and the right system hears about it: a work order in the
 
 Built for a fictional client, **Tidewater Home Services**, a 14-person home repair company whose office manager spent her mornings in a shared inbox. Some email needs her judgment (is this a work order? is it urgent?); much of it only needs to end up somewhere else, such as supplier receipts for the bookkeeper. She labels the first kind by hand, Gmail filters label the second, and both reach the right system without being re-typed.
 
-**Live demo:** [Tidewater dispatch board](https://<site>.netlify.app) — emails labeled in a demo mailbox appear here as work orders, urgent alerts and bookkeeping copies. **Video:** _(coming)_.
+**Live demo:** [Tidewater dispatch board](https://hallpass-gmail-label-webhooks.netlify.app) — emails labeled in a demo mailbox appear here as work orders, urgent alerts and bookkeeping copies. **Video:** _(coming)_.
 
 **Case study:** [why it's built this way](docs/case-study.md): mail stays in Google, one signed input for every destination.
 
@@ -84,7 +84,7 @@ When a delivery fails for good, one email lists what failed and what to do next.
 
 ## Install
 
-Copy the [template spreadsheet](<template-link>) to try it, or see [INSTALLATION.md](INSTALLATION.md) for the full setup.
+Copy the [template spreadsheet](https://docs.google.com/spreadsheets/d/1hIopFIgSW4YXhgqZGuV1oClhymp1IOitoVZ-HZYHeX8/copy) to try it, or see [INSTALLATION.md](INSTALLATION.md) for the full setup.
 
 ---
 

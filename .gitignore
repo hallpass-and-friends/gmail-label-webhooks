@@ -2,3 +2,4 @@ node_modules/
 dist/
 private/
 .clasp.json
+.clasp.template.json

@@ -4,7 +4,7 @@ Setting up the script, a webhook receiver, and the demo. Allow about an hour the
 
 ## Quick start: copy the template
 
-To try the script without building anything, open the [template spreadsheet](<template-link>) and choose **Make a copy**. The copy includes the script. Then:
+To try the script without building anything, open the [template spreadsheet](https://docs.google.com/spreadsheets/d/1hIopFIgSW4YXhgqZGuV1oClhymp1IOitoVZ-HZYHeX8/copy) and choose **Make a copy**. The copy includes the script. Then:
 
 1. In the copy, open **Extensions → Apps Script → Project Settings → Script properties** and add your signing secrets (step 3 below).
 2. Change the webhook URLs in the Rules tab to your endpoints.
@@ -27,7 +27,7 @@ A copy starts with no secrets and no schedule; those are yours to set. To change
 ## 2. Build and push the script
 
 ```bash
-git clone https://github.com/<account>/gmail-label-webhooks.git
+git clone https://github.com/hallpass-and-friends/gmail-label-webhooks.git
 cd gmail-label-webhooks
 npm ci
 npx clasp login
@@ -44,6 +44,22 @@ npm run push
 ```
 
 This type-checks, runs the tests, builds `dist/` and pushes it with clasp. Reload the spreadsheet: a **Webhook Rules** menu appears.
+
+### Optional: publish your own "Make a copy" template
+
+A template is a second spreadsheet whose copies start clean: sample rules switched off, empty Deliveries and Log tabs, no Script properties and no triggers. It has its own script project, so code changes have to be pushed to it as well.
+
+1. Make a copy of your spreadsheet, rename its script project, delete every Script property and clear the Deliveries and Log tabs. Paste `samples/rules.tsv` into Rules with every **Enabled** box unticked.
+2. Copy `.clasp.template.example.json` to `.clasp.template.json` and paste the template's Script ID into it. `.clasp.template.json` is git-ignored.
+3. Push to it:
+
+   ```bash
+   npm run push:template
+   ```
+
+4. Share the template as **Anyone with the link → Viewer**, and publish its URL with `/edit…` replaced by `/copy`.
+
+The template's project file lives in the repo root, not in a folder of its own, because clasp refuses to push files from outside the project file's folder.
 
 ## 3. Prepare the spreadsheet
 
@@ -69,7 +85,7 @@ You don't need this receiver. Rules can point at any HTTPS endpoint that accepts
 Netlify deploys from a Git repository you own, so first put your copy of this repository under your own account: fork it on GitHub, or create an empty repository and point your clone at it:
 
 ```bash
-git remote set-url origin https://github.com/<your-account>/gmail-label-webhooks.git
+git remote set-url origin https://github.com/<your-github-account>/gmail-label-webhooks.git
 git push -u origin main
 ```
 
@@ -139,4 +155,5 @@ The view key is read-only and safe to email; the signing secret only goes in Scr
 | A delivery failed with `HTTP 404` | The endpoint name in the URL is wrong or not registered. Fix the rule, then **Retry failed deliveries**. |
 | A delivery failed with `HTTP 401` | The Script Property's secret doesn't match the endpoint's. Fix it, then **Retry failed deliveries**. |
 | A rule change didn't affect an email already handled | Each email is delivered once per rule. Use **Retry failed deliveries** for failures; to resend a delivery that succeeded, an administrator can delete its row in the Deliveries tab (it is sent again on the next run if the email is under 48 hours old). |
+| clasp says `srcDir "../dist" escapes project root` | A project file in a subfolder can't push `dist/`. Keep `.clasp.template.json` in the repo root with `"rootDir": "dist"`, and push with `clasp -P .clasp.template.json push`. |
 | `send-test.mjs` fails with "self-signed certificate" against a local .NET API | Run the API on its Kestrel profile, not IIS Express, and point Node at the development certificate; see [receivers/README.md](receivers/README.md). |
