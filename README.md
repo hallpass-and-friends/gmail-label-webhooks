@@ -6,6 +6,8 @@ Built for a fictional client, **Tidewater Home Services**, a 14-person home repa
 
 **Live demo:** [Tidewater dispatch board](https://<site>.netlify.app) — emails labeled in a demo mailbox appear here as work orders, urgent alerts and bookkeeping copies. **Video:** _(coming)_.
 
+**Case study:** [why it's built this way](docs/case-study.md): mail stays in Google, one signed input for every destination.
+
 ## How it works
 
 ```mermaid
