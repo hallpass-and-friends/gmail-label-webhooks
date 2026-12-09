@@ -5,13 +5,20 @@ const sentAt = new Date("2026-12-03T17:00:00Z");
 
 describe("createDeliveryId", () => {
   it("joins message and rule IDs", () => {
-    expect(createDeliveryId("18c2f4a9b7e1d203", "work-order-to-jobs")).toBe("18c2f4a9b7e1d203:work-order-to-jobs");
+    expect(createDeliveryId("18c2f4a9b7e1d203", "work-order-to-jobs")).toBe(
+      "18c2f4a9b7e1d203:work-order-to-jobs",
+    );
   });
 });
 
 describe("buildPayload", () => {
   it("builds the spec's payload", () => {
-    const payload = buildPayload(factories.message(), factories.rule(), 2, sentAt);
+    const payload = buildPayload(
+      factories.message(),
+      factories.rule(),
+      2,
+      sentAt,
+    );
 
     expect(payload).toMatchObject({
       deliveryId: "18c2f4a9b7e1d203:work-order-to-jobs",
@@ -32,24 +39,59 @@ describe("buildPayload", () => {
     ["none", false, false],
     ["snippet", true, false],
     ["text", true, true],
-  ])("include body %s → snippet: %s, bodyText: %s", (includeBody, hasSnippet, hasBodyText) => {
-    const { message } = buildPayload(factories.message(), factories.rule({ includeBody }), 1, sentAt);
+  ])(
+    "include body %s → snippet: %s, bodyText: %s",
+    (includeBody, hasSnippet, hasBodyText) => {
+      const { message } = buildPayload(
+        factories.message(),
+        factories.rule({ includeBody }),
+        1,
+        sentAt,
+      );
 
-    expect("snippet" in message).toBe(hasSnippet);
-    expect("bodyText" in message).toBe(hasBodyText);
-  });
+      expect("snippet" in message).toBe(hasSnippet);
+      expect("bodyText" in message).toBe(hasBodyText);
+    },
+  );
 
   it("tells the receiver whether the message came in or was sent by this mailbox", () => {
-    expect(buildPayload(factories.message(), factories.rule(), 1, sentAt).message.direction).toBe("incoming");
-    expect(buildPayload(factories.message({ direction: "outgoing" }), factories.rule(), 1, sentAt).message.direction).toBe("outgoing");
+    expect(
+      buildPayload(factories.message(), factories.rule(), 1, sentAt).message
+        .direction,
+    ).toBe("incoming");
+    expect(
+      buildPayload(
+        factories.message({ direction: "outgoing" }),
+        factories.rule(),
+        1,
+        sentAt,
+      ).message.direction,
+    ).toBe("outgoing");
   });
 
   it("collapses whitespace in the snippet and cuts long bodies at a word", () => {
     const longBody = `Line one.\n\n  Line two.   ${"word ".repeat(60)}`;
-    const { message } = buildPayload(factories.message({ plainBody: longBody }), factories.rule(), 1, sentAt);
+    const { message } = buildPayload(
+      factories.message({ plainBody: longBody }),
+      factories.rule(),
+      1,
+      sentAt,
+    );
 
     expect(message.snippet?.startsWith("Line one. Line two. word")).toBe(true);
     expect(message.snippet?.endsWith("word…")).toBe(true);
     expect(message.snippet?.length).toBeLessThanOrEqual(201);
+  });
+
+  it("marks every delivery as a message event and includes Cc", () => {
+    const payload = buildPayload(
+      factories.message({ cc: ["treasurer@example.com"] }),
+      factories.rule(),
+      1,
+      sentAt,
+    );
+
+    expect(payload.event).toBe("message");
+    expect(payload.message.cc).toEqual(["treasurer@example.com"]);
   });
 });

@@ -1,4 +1,4 @@
-import { isOwnMessage, type IMessageSnapshot } from "../core";
+import { isOwnMessage, splitAddressList, type IMessageSnapshot } from "../core";
 
 type GmailMessage = GoogleAppsScript.Gmail.GmailMessage;
 
@@ -52,11 +52,8 @@ export function toSnapshot(message: GmailMessage, threadLabels: string[], ownAdd
     id: message.getId(),
     threadId: message.getThread().getId(),
     from,
-    to: message
-      .getTo()
-      .split(",")
-      .map((address) => address.trim())
-      .filter((address) => address !== ""),
+    to: splitAddressList(message.getTo()),
+    cc: splitAddressList(message.getCc()),
     subject: message.getSubject(),
     // Apps Script types its Date separately from the standard one; copying through getTime bridges them.
     date: new Date(message.getDate().getTime()),

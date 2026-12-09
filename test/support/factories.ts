@@ -58,6 +58,7 @@ function message(overrides: Partial<IMessageSnapshot> = {}): IMessageSnapshot {
     threadId: "18c2f4a9b7e1d203",
     from: "Dana Ruiz <dana@example.com>",
     to: ["office@tidewater.example"],
+    cc: [],
     subject: "Repair request: leaking water heater",
     date: new Date("2026-12-01T17:38:51Z"),
     labels: ["Work Order"],

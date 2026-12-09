@@ -13,6 +13,7 @@ export interface IMessageSnapshot {
   threadId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   date: Date;
   // GmailApp exposes labels per thread, so these are the labels of the message's thread.

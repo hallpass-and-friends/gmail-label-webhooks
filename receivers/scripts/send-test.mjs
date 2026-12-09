@@ -48,9 +48,14 @@ const listing = viewKey
       body: JSON.stringify({ endpoint, key: viewKey }),
     })
   : await fetch(`${trimSlash(baseUrl)}/deliveries?endpoint=${endpoint}&limit=5`);
-const listed = await listing.json();
-console.log(`\n${viewKey ? "POST /view" : "GET /deliveries"} → ${listing.status}`);
-console.log(JSON.stringify(viewKey ? listed.deliveries?.slice(0, 5) : listed, null, 2));
+if (!listing.ok) {
+  // The .NET receiver lists deliveries only to admins (or per API key), so this step is skipped there.
+  console.log(`\nListing skipped: ${viewKey ? "POST /view" : "GET /deliveries"} answered ${listing.status}.`);
+} else {
+  const listed = await listing.json();
+  console.log(`\n${viewKey ? "POST /view" : "GET /deliveries"} → ${listing.status}`);
+  console.log(JSON.stringify(viewKey ? listed.deliveries?.slice(0, 5) : listed, null, 2));
+}
 
 process.exit(failures === 0 ? 0 : 1);
 

@@ -18,3 +18,4 @@ export { formatRunSummary, planNewDeliveries, type IRunSummary } from "./run-pla
 export { formatSignature } from "./signature";
 export { buildPayload, createDeliveryId, type IWebhookPayload } from "./webhook-payload";
 export { buildWebhookRequest, webhookContentType, type IWebhookRequest } from "./webhook-request";
+export { splitAddressList } from "./address-list";

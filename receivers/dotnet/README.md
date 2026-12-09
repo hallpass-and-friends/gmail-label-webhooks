@@ -36,3 +36,10 @@ In Azure App Service, the same keys are app settings named `Webhooks__Secrets__j
 ## Running locally
 
 Use the Kestrel launch profile (`https://localhost:5001`), not IIS Express: IIS Express presents its own certificate, which the Node test script won't trust. Base URL for `send-test.mjs`: `https://localhost:5001/api/webhooks`.
+
+```powershell
+dotnet dev-certs https --export-path "$env:TEMP\aspnet-dev.pem" --format PEM
+$env:NODE_EXTRA_CA_CERTS = "$env:TEMP\aspnet-dev.pem"
+$env:WEBHOOK_TEST_SECRET = "<the jobs secret>"
+node receivers/scripts/send-test.mjs https://localhost:5001/api/webhooks jobs
+```

@@ -4,6 +4,9 @@ import type { IRule } from "./rule-types";
 const snippetLength = 200;
 
 export interface IWebhookPayload {
+  // What happened. Every delivery so far is about one message; tracking adds "untrack" in a later step.
+  event: "message";
+
   deliveryId: string;
   ruleId: string;
   attempt: number;
@@ -16,6 +19,7 @@ export interface IWebhookPayload {
     direction: MessageDirection;
     from: string;
     to: string[];
+    cc: string[];
     subject: string;
     date: string;
     labels: string[];
@@ -36,6 +40,7 @@ export function buildPayload(message: IMessageSnapshot, rule: IRule, attempt: nu
   const fullText = rule.includeBody === "text" ? { bodyText: message.plainBody } : {};
 
   return {
+    event: "message",
     deliveryId: createDeliveryId(message.id, rule.id),
     ruleId: rule.id,
     attempt,
@@ -47,6 +52,7 @@ export function buildPayload(message: IMessageSnapshot, rule: IRule, attempt: nu
       direction: message.direction,
       from: message.from,
       to: message.to,
+      cc: message.cc,
       subject: message.subject,
       date: message.date.toISOString(),
       labels: message.labels,
