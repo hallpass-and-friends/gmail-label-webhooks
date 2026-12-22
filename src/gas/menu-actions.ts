@@ -8,6 +8,7 @@ import { getSecret } from "./script-secrets";
 import { runDeliveries } from "./run-deliveries";
 import { isScheduleOn, turnScheduleOff, turnScheduleOn } from "./triggers";
 import { sheetNames } from "./sheet-names";
+import { ensureTrackedHeader } from "./tracked-sheet";
 
 const toastTitle = "Gmail Label Rules";
 
@@ -15,7 +16,11 @@ export function setUpSheet(): void {
   ensureRulesHeader();
   ensureDeliveriesHeader();
   ensureLogHeader();
-  SpreadsheetApp.getActive().toast(`${sheetNames.rules}, ${sheetNames.deliveries} and ${sheetNames.log} tabs are ready.`, toastTitle);
+  ensureTrackedHeader();
+  SpreadsheetApp.getActive().toast(
+    `${sheetNames.rules}, ${sheetNames.deliveries}, ${sheetNames.log} and ${sheetNames.tracked} tabs are ready.`,
+    toastTitle,
+  );
 }
 
 export function validateRules(): void {

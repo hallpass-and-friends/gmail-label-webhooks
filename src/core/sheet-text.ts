@@ -5,3 +5,8 @@ const formulaStart = /^[=+\-@]/;
 export function asPlainText(value: string): string {
   return formulaStart.test(value) ? `'${value}` : value;
 }
+
+// A cell that shows a label and opens a link. Inside a formula string a double quote is written twice.
+export function hyperlinkFormula(url: string, label: string): string {
+  return `=HYPERLINK("${url}", "${label.replace(/"/g, '""')}")`;
+}

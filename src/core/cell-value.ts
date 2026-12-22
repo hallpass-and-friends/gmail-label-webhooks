@@ -5,6 +5,7 @@ export const cellValue = {
   isBlank,
   optionalBoolean,
   optionalNumber,
+  optionalDate,
 } as const;
 
 function text(value: unknown): string {
@@ -47,4 +48,16 @@ function optionalNumber(value: unknown): number | null | "invalid" {
   }
   const result = typeof value === "number" ? value : Number(text(value));
   return Number.isFinite(result) ? result : "invalid";
+}
+
+// Sheets returns a date cell as a Date; a typed or pasted date may arrive as text.
+function optionalDate(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
 }

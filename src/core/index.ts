@@ -19,3 +19,6 @@ export { formatSignature } from "./signature";
 export { buildPayload, createDeliveryId, type IWebhookPayload } from "./webhook-payload";
 export { buildWebhookRequest, webhookContentType, type IWebhookRequest } from "./webhook-request";
 export { splitAddressList } from "./address-list";
+export { trackedColumns, type TrackedColumnKey } from "./tracked-columns";
+export { trackedRows } from "./tracked-rows";
+export type { ITrackedThread } from "./tracked-thread";

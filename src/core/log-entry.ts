@@ -1,5 +1,5 @@
 import type { IDelivery } from "./delivery-state";
-import { asPlainText } from "./sheet-text";
+import { asPlainText, hyperlinkFormula } from "./sheet-text";
 
 export type LogEvent = "sent" | "retry scheduled" | "failed" | "abandoned" | "requeued";
 
@@ -67,14 +67,9 @@ function toRow(entry: ILogEntry): unknown[] {
     entry.time,
     entry.event,
     entry.ruleId,
-    `=HYPERLINK("${url}", "${escapeFormulaString(label)}")`,
+    hyperlinkFormula(url, label),
     entry.attempt,
     entry.statusCode ?? "",
     entry.detail === null ? "" : asPlainText(entry.detail.slice(0, detailLength)),
   ];
-}
-
-// Inside a formula string a double quote is written twice.
-function escapeFormulaString(value: string): string {
-  return value.replace(/"/g, '""');
 }
