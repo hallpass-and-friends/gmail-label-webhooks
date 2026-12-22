@@ -1,5 +1,5 @@
 import type { IRule } from "./rule-types";
-import type { IWebhookPayload } from "./webhook-payload";
+import type { WebhookPayload } from "./webhook-payload";
 
 // Headers this script sets; a rule's own headers can never replace them (that would break or fake the signature).
 // Check rules rejects them up front; the filter below is the second line of defense.
@@ -17,7 +17,7 @@ export interface IWebhookRequest {
 }
 
 // The body is serialized once here and signed as-is, so the signature covers exactly what is sent.
-export function buildWebhookRequest(payload: IWebhookPayload, rule: IRule, sign: (body: string) => string): IWebhookRequest {
+export function buildWebhookRequest(payload: WebhookPayload, rule: IRule, sign: (body: string) => string): IWebhookRequest {
   const body = JSON.stringify(payload);
   const ruleHeaders = Object.fromEntries(
     Object.entries(rule.headers).filter(([name]) => !reservedHeaderNames.includes(name.toLowerCase())),

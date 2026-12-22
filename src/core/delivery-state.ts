@@ -1,9 +1,13 @@
 // The Deliveries tab holds one of these per message per rule; it is the record of what was sent.
 export type DeliveryStatus = "pending" | "sent" | "dead";
 
+// "message" sends one email; "untrack" tells the receiver a tracked thread lost its label.
+export type DeliveryEvent = "message" | "untrack";
+
 export interface IDelivery {
   deliveryId: string;
   ruleId: string;
+  // For an untrack delivery there is no message, so this holds the thread ID.
   messageId: string;
   status: DeliveryStatus;
   attempts: number;
@@ -12,6 +16,7 @@ export interface IDelivery {
   lastError: string | null;
   createdAt: Date;
   updatedAt: Date;
+  event: DeliveryEvent;
 }
 
 // What one HTTP attempt produced; statusCode is null when the request never got a response.
@@ -26,7 +31,7 @@ export const retryDelaysMinutes = [5, 15, 60, 240] as const;
 
 const minuteInMs = 60 * 1000;
 
-export function createDelivery(deliveryId: string, ruleId: string, messageId: string, now: Date): IDelivery {
+export function createDelivery(deliveryId: string, ruleId: string, messageId: string, now: Date, event: DeliveryEvent = 'message'): IDelivery {
   return {
     deliveryId,
     ruleId,
@@ -38,6 +43,7 @@ export function createDelivery(deliveryId: string, ruleId: string, messageId: st
     lastError: null,
     createdAt: now,
     updatedAt: now,
+    event,
   };
 }
 

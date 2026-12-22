@@ -6,7 +6,7 @@ export const trackedColumns = {
   ruleId: "Rule ID",
   subject: "Conversation",
   trackingSince: "Tracking since",
-  newestDelivered: "Newest delivered",
+  caughtUpTo: "Caught up to",
 } as const satisfies Record<keyof ITrackedThread, string>;
 
 export type TrackedColumnKey = keyof typeof trackedColumns;

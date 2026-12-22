@@ -32,6 +32,8 @@ describe("formatRunSummary", () => {
     invalidDeliveryRows: [],
     ruleErrors: 0,
     stoppedEarly: false,
+    invalidTrackedRows: [],
+    cappedLabels: [],
   };
 
   it("summarizes counts", () => {
@@ -46,6 +48,8 @@ describe("formatRunSummary", () => {
       ruleErrors: 2,
       invalidDeliveryRows: [7],
       stoppedEarly: true,
+      invalidTrackedRows: [4],
+      cappedLabels: ["Track"]
     });
 
     expect(text).toContain("1 of your own message(s) skipped");
@@ -53,6 +57,8 @@ describe("formatRunSummary", () => {
     expect(text).toContain("2 rule row(s) with errors (Check rules)");
     expect(text).toContain("unreadable Deliveries rows: 7");
     expect(text).toContain("stopped early");
+    expect(text).toContain("unreadable Tracked rows: 4");
+    expect(text).toContain("too many tracked threads, oldest not followed: Track");    
   });
 
   it("explains a skipped run", () => {

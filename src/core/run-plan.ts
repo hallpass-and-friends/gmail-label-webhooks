@@ -26,6 +26,9 @@ export interface IRunSummary {
   dead: number;
   missingLabels: string[];
   invalidDeliveryRows: number[];
+  invalidTrackedRows: number[];
+  // Tracking labels with more threads than one run looks at; the oldest are not followed.
+  cappedLabels: string[];
   ruleErrors: number;
   stoppedEarly: boolean;
 }
@@ -53,6 +56,12 @@ export function formatRunSummary(summary: IRunSummary): string {
   if (summary.invalidDeliveryRows.length > 0) {
     parts.push(`unreadable Deliveries rows: ${summary.invalidDeliveryRows.join(", ")}`);
   }
+  if (summary.invalidTrackedRows.length > 0) {
+    parts.push(`unreadable Tracked rows: ${summary.invalidTrackedRows.join(", ")}`);
+  }
+  if (summary.cappedLabels.length > 0) {
+    parts.push(`too many tracked threads, oldest not followed: ${summary.cappedLabels.join(", ")}`);
+  }  
   if (summary.stoppedEarly) {
     parts.push("stopped early to stay within the time limit; the next run continues");
   }

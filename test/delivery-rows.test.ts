@@ -44,4 +44,20 @@ describe("deliveryRows", () => {
 
     expect(deliveryRows.toRow(failed)[deliveryRows.headers().indexOf("Last error")]).toBe("'=1+1");
   });
+
+  it("reads a row written before the Event column existed as a message delivery", () => {
+    const row = deliveryRows.toRow(createDelivery("m1:r", "r", "m1", now)).slice(0, -1);
+
+    expect(deliveryRows.fromRow(row)?.event).toBe("message");
+  });
+
+  it("round-trips an untrack delivery and rejects an unknown event", () => {
+    const untrack = createDelivery("untrack:t1:r:1", "r", "t1", now, "untrack");
+    const row = deliveryRows.toRow(untrack);
+
+    expect(deliveryRows.fromRow(row)).toEqual(untrack);
+
+    row[deliveryRows.headers().indexOf("Event")] = "forward";
+    expect(deliveryRows.fromRow(row)).toBeNull();
+  });  
 });

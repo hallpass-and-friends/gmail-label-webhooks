@@ -1,5 +1,5 @@
 import { deliveryColumns, type DeliveryColumnKey } from "./delivery-columns";
-import type { DeliveryStatus, IDelivery } from "./delivery-state";
+import type { DeliveryEvent, DeliveryStatus, IDelivery } from "./delivery-state";
 import { asPlainText } from "./sheet-text";
 
 // The Deliveries tab is written only by the script, so columns are fixed in deliveryColumns order.
@@ -11,6 +11,7 @@ export const deliveryRows = {
 
 const keys = Object.keys(deliveryColumns) as DeliveryColumnKey[];
 const statuses: readonly string[] = ["pending", "sent", "dead"] satisfies DeliveryStatus[];
+const events: readonly string[] = ["message", "untrack"] satisfies DeliveryEvent[];
 
 function headers(): string[] {
   return keys.map((key) => deliveryColumns[key]);
@@ -39,8 +40,10 @@ function fromRow(row: readonly unknown[]): IDelivery | null {
   const attempts = read("attempts");
   const createdAt = toDate(read("createdAt"));
   const updatedAt = toDate(read("updatedAt"));
+  // Rows written before the Event column existed are all message deliveries.
+  const event = text(read("event")) || "message";
 
-  if (!deliveryId || !ruleId || !messageId || !isStatus(status) || typeof attempts !== "number" || !createdAt || !updatedAt) {
+  if (!deliveryId || !ruleId || !messageId || !isStatus(status) || typeof attempts !== "number" || !createdAt || !updatedAt || !isEvent(event)) {
     return null;
   }
 
@@ -56,11 +59,16 @@ function fromRow(row: readonly unknown[]): IDelivery | null {
     lastError: text(read("lastError")) || null,
     createdAt,
     updatedAt,
+    event,
   };
 }
 
 function isStatus(value: string): value is DeliveryStatus {
   return statuses.includes(value);
+}
+
+function isEvent(value: string): value is DeliveryEvent {
+  return events.includes(value);
 }
 
 function text(value: unknown): string {

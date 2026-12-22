@@ -3,14 +3,17 @@ import type { IRule } from "./rule-types";
 
 const snippetLength = 200;
 
-export interface IWebhookPayload {
-  // What happened. Every delivery so far is about one message; tracking adds "untrack" in a later step.
-  event: "message";
-
+interface IPayloadBase {
   deliveryId: string;
   ruleId: string;
   attempt: number;
   sentAt: string;
+}
+
+export interface IMessagePayload extends IPayloadBase {
+  // What happened. Every delivery so far is about one message; tracking adds "untrack" in a later step.
+  event: "message";
+
   message: {
     id: string;
     threadId: string;
@@ -29,19 +32,51 @@ export interface IWebhookPayload {
   };
 }
 
+// A tracked thread lost its label (or was deleted). No email content: only which conversation to stop following.
+export interface IUntrackPayload extends IPayloadBase {
+  event: "untrack";
+  thread: {
+    id: string;
+    link: string;
+  };
+}
+
+// The receiver switches on `event` to tell the two shapes apart.
+export type WebhookPayload = IMessagePayload | IUntrackPayload;
+
+export interface IUntrackTarget {
+  deliveryId: string;
+  ruleId: string;
+  threadId: string;
+}
+
 // One delivery per message per rule; the receiver and the Deliveries tab both key on this.
 export function createDeliveryId(messageId: string, ruleId: string): string {
   return `${messageId}:${ruleId}`;
 }
 
+// Untracking can happen more than once for a thread (labeled again, then unlabeled again), so the time
+// keeps each untrack a separate delivery; the receiver's duplicate check keys on this ID.
+export function createUntrackId(threadId: string, ruleId: string, now: Date): string {
+  return `untrack:${threadId}:${ruleId}:${now.getTime()}`;
+}
+
 // Include body decides how much of the email leaves the mailbox: none, a short snippet, or the full text.
-export function buildPayload(message: IMessageSnapshot, rule: IRule, attempt: number, sentAt: Date): IWebhookPayload {
+// Include body decides how much of the email leaves the mailbox: none, a short snippet, or the full text.
+// The run passes the delivery's own ID, because Track thread rules use a different ID format.
+export function buildPayload(
+  message: IMessageSnapshot,
+  rule: IRule,
+  attempt: number,
+  sentAt: Date,
+  deliveryId: string = createDeliveryId(message.id, rule.id),
+): IMessagePayload {
   const body = rule.includeBody === "none" ? {} : { snippet: toSnippet(message.plainBody) };
   const fullText = rule.includeBody === "text" ? { bodyText: message.plainBody } : {};
 
   return {
     event: "message",
-    deliveryId: createDeliveryId(message.id, rule.id),
+    deliveryId,
     ruleId: rule.id,
     attempt,
     sentAt: sentAt.toISOString(),
@@ -59,6 +94,20 @@ export function buildPayload(message: IMessageSnapshot, rule: IRule, attempt: nu
       ...body,
       ...fullText,
       attachments: message.attachments,
+    },
+  };
+}
+
+export function buildUntrackPayload(target: IUntrackTarget, attempt: number, sentAt: Date): IUntrackPayload {
+  return {
+    event: "untrack",
+    deliveryId: target.deliveryId,
+    ruleId: target.ruleId,
+    attempt,
+    sentAt: sentAt.toISOString(),
+    thread: {
+      id: target.threadId,
+      link: `https://mail.google.com/mail/#all/${target.threadId}`,
     },
   };
 }

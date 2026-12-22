@@ -2,7 +2,7 @@ import { trackedRows, type ITrackedThread } from "../core";
 import { sheetNames } from "./sheet-names";
 
 const dateFormat = "yyyy-mm-dd hh:mm:ss";
-const dateHeaders: readonly string[] = ["Tracking since", "Newest delivered"];
+const dateHeaders: readonly string[] = ["Tracking since", "Caught up to"];
 
 export interface ITrackedLoad {
   threads: ITrackedThread[];

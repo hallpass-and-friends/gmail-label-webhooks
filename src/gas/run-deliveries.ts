@@ -6,6 +6,7 @@ import {
   isOwnMessage,
   logEntries,
   parseRules,
+  trackedRows,
   planNewDeliveries,
   propertyReferences,
   recordAttempt,
@@ -20,6 +21,8 @@ import { pruneIfDue } from "./daily-pruning";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
 import { findMessage, getOwnAddresses, listLabelMessages, toSnapshot } from "./gmail-source";
 import { sendAll, signBody } from "./http-sender";
+import { readTracked, writeTracked } from "./tracked-sheet";
+import { runTrackingPass } from "./tracking-pass";
 import { appendLogEntries } from "./log-sheet";
 import { notifyFailures } from "./notifications";
 import { readRuleValues } from "./rules-sheet";
@@ -56,6 +59,9 @@ function runLocked(now: Date): IRunSummary {
   const { rules, errors } = parseRules(readRuleValues() ?? []);
   summary.ruleErrors = errors.length;
   const enabledRules = rules.filter((rule) => rule.enabled);
+  // Track thread rules follow whole conversations in their own pass, so the 48-hour pass leaves them out.
+  const messageRules = enabledRules.filter((rule) => !rule.trackThread);
+  const trackingRules = enabledRules.filter((rule) => rule.trackThread);
 
   const load = readDeliveries();
   summary.invalidDeliveryRows = load.invalidRows;
@@ -64,7 +70,7 @@ function runLocked(now: Date): IRunSummary {
   const ownAddresses = getOwnAddresses();
 
   // 1. Find new deliveries for each label that an enabled rule watches.
-  for (const [labelKey, labelRules] of groupByLabel(enabledRules)) {
+  for (const [labelKey, labelRules] of groupByLabel(messageRules)) {
     if (Date.now() > deadline) {
       summary.stoppedEarly = true;
       break;
@@ -97,9 +103,31 @@ function runLocked(now: Date): IRunSummary {
     }
   }
 
+  // 1b. Catch up tracked threads: queue every message after each thread's Caught up to.
+  const trackedLoad = readTracked();
+  summary.invalidTrackedRows = trackedLoad.invalidRows;
+  const tracked = new Map(trackedLoad.threads.map((thread) => [trackedRows.key(thread.threadId, thread.ruleId), thread]));
+  if (trackingRules.length > 0 && !summary.stoppedEarly) {
+    const pass = runTrackingPass({
+      rules: trackingRules,
+      deliveries,
+      tracked,
+      snapshots,
+      ownAddresses,
+      deadline,
+      now,
+    });
+    summary.newDeliveries += pass.newDeliveries;
+    summary.missingLabels.push(...pass.missingLabels.filter((label) => !summary.missingLabels.includes(label)));
+    summary.cappedLabels = pass.cappedLabels;
+    summary.stoppedEarly = pass.stoppedEarly;
+  }
+
   // Record new deliveries before sending: a crash mid-send then leaves a pending row to retry,
   // and the receiver's duplicate check covers the rare resend.
+  // Deliveries are written before Tracked, so Caught up to never gets ahead of what is actually queued.
   writeDeliveries(sortedByCreation(deliveries));
+  writeTracked([...tracked.values()]);
 
   // 2. Send everything that is due (new deliveries and scheduled retries).
   const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
@@ -161,19 +189,28 @@ function prepareSend(
 ): PrepareResult {
   const rule = rulesById.get(delivery.ruleId);
   if (!rule || !rule.enabled) {
-    return { kind: "abandoned", delivery: abandonDelivery(delivery, "Rule was removed or disabled.", now) };
+    return {
+      kind: "abandoned",
+      delivery: abandonDelivery(delivery, "Rule was removed or disabled.", now),
+    };
   }
 
   const secret = getSecret(rule.secretName);
   if (secret === null) {
-    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Script property ${rule.secretName} is not set.`, now) };
+    return {
+      kind: "abandoned",
+      delivery: abandonDelivery(delivery, `Script property ${rule.secretName} is not set.`, now),
+    };
   }
 
   let snapshot = snapshots.get(delivery.messageId);
   if (!snapshot) {
     const found = findMessage(delivery.messageId);
     if (found === null) {
-      return { kind: "abandoned", delivery: abandonDelivery(delivery, "The email no longer exists.", now) };
+      return {
+        kind: "abandoned",
+        delivery: abandonDelivery(delivery, "The email no longer exists.", now),
+      };
     }
     snapshot = toSnapshot(found.message, found.threadLabels, ownAddresses);
     snapshots.set(delivery.messageId, snapshot);
@@ -182,18 +219,24 @@ function prepareSend(
   // {{NAME}} references in header values are filled from Script properties only now, at send time.
   const headers = propertyReferences.resolveHeaders(rule.headers, getSecret);
   if (headers.kind === "missing") {
-    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Script property ${headers.names.join(", ")} is not set.`, now) };
+    return {
+      kind: "abandoned",
+      delivery: abandonDelivery(delivery, `Script property ${headers.names.join(", ")} is not set.`, now),
+    };
   }
   if (headers.kind === "invalid") {
-    return { kind: "abandoned", delivery: abandonDelivery(delivery, `Header "${headers.header}" would contain a line break after filling in Script properties.`, now) };
+    return {
+      kind: "abandoned",
+      delivery: abandonDelivery(delivery, `Header "${headers.header}" would contain a line break after filling in Script properties.`, now),
+    };
   }
 
-  const payload = buildPayload(snapshot, rule, delivery.attempts + 1, now);
+  const payload = buildPayload(snapshot, rule, delivery.attempts + 1, now, delivery.deliveryId);
   const request = buildWebhookRequest(payload, { ...rule, headers: headers.headers }, (body) => signBody(body, secret));
   return { kind: "ready", send: { delivery, rule, request } };
 }
 
-// A failed label or mark-read is logged, never allowed to undo a delivery that already succeeded.
+// A failed label, mark-read or archive is logged, never allowed to undo a delivery that already succeeded.
 function applyAfterSuccess(delivery: IDelivery, rule: IRule): void {
   if (rule.afterSuccessLabel === null && !rule.markRead && !rule.archive) {
     return;
@@ -259,6 +302,8 @@ function emptySummary(skipped: boolean): IRunSummary {
     dead: 0,
     missingLabels: [],
     invalidDeliveryRows: [],
+    invalidTrackedRows: [],
+    cappedLabels: [],
     ruleErrors: 0,
     stoppedEarly: false,
   };

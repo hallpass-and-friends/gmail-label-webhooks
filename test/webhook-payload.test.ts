@@ -1,4 +1,4 @@
-import { buildPayload, createDeliveryId } from "../src/core";
+import { buildPayload, buildUntrackPayload, createDeliveryId, createUntrackId } from "../src/core";
 import { factories } from "./support/factories";
 
 const sentAt = new Date("2026-12-03T17:00:00Z");
@@ -93,5 +93,24 @@ describe("buildPayload", () => {
 
     expect(payload.event).toBe("message");
     expect(payload.message.cc).toEqual(["treasurer@example.com"]);
+  });
+});
+
+describe("untrack payload", () => {
+  it("names the thread and carries no email content", () => {
+    const deliveryId = createUntrackId("18c2f4a9b7e1d203", "track-board", sentAt);
+    const payload = buildUntrackPayload({ deliveryId, ruleId: "track-board", threadId: "18c2f4a9b7e1d203" }, 1, sentAt);
+
+    expect(payload).toEqual({
+      event: "untrack",
+      deliveryId: `untrack:18c2f4a9b7e1d203:track-board:${sentAt.getTime()}`,
+      ruleId: "track-board",
+      attempt: 1,
+      sentAt: "2026-12-03T17:00:00.000Z",
+      thread: {
+        id: "18c2f4a9b7e1d203",
+        link: "https://mail.google.com/mail/#all/18c2f4a9b7e1d203",
+      },
+    });
   });
 });

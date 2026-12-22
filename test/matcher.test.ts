@@ -93,4 +93,8 @@ describe("our replies", () => {
     expect(explainMismatch(reply, factories.rule(), now)).toEqual(["sent from this mailbox (Include our replies is off)"]);
     expect(matchesRule(reply, factories.rule({ includeOurReplies: true }), now)).toBe(true);
   });
+
+  it("always takes our replies for a Track thread rule", () => {
+    expect(matchesRule(reply, factories.rule({ trackThread: true, includeOurReplies: false }), now)).toBe(true);
+  });
 });

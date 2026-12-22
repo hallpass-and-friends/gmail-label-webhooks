@@ -45,7 +45,7 @@ function fromRow(row: readonly unknown[]): ITrackedThread | null {
     ruleId,
     subject: cellValue.text(read("subject")),
     trackingSince,
-    newestDelivered: cellValue.optionalDate(read("newestDelivered")),
+    caughtUpTo: cellValue.optionalDate(read("caughtUpTo")),
   };
 }
 

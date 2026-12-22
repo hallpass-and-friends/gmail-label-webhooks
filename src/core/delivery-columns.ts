@@ -12,6 +12,7 @@ export const deliveryColumns = {
   lastError: "Last error",
   createdAt: "Created",
   updatedAt: "Updated",
+  event: "Event",
 } as const satisfies Record<keyof IDelivery, string>;
 
 export type DeliveryColumnKey = keyof typeof deliveryColumns;

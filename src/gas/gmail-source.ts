@@ -30,6 +30,25 @@ export function listLabelMessages(labelName: string, since: Date, maxThreads: nu
   return { found: true, messages };
 }
 
+export interface ILabelThreads {
+  found: boolean;
+  threads: GoogleAppsScript.Gmail.GmailThread[];
+  // True when the label has more threads than maxThreads; the oldest were left out.
+  capped: boolean;
+}
+
+// Every thread with the label, newest first, regardless of date: a label added to an old conversation
+// doesn't change its date, so the 48-hour window used for ordinary rules would never see it.
+export function listLabelThreads(labelName: string, maxThreads: number): ILabelThreads {
+  const label = GmailApp.getUserLabelByName(labelName);
+  if (label === null) {
+    return { found: false, threads: [], capped: false };
+  }
+  // Asking for one more than the cap tells a label that overflows from one that holds exactly the cap.
+  const threads = label.getThreads(0, maxThreads + 1);
+  return { found: true, threads: threads.slice(0, maxThreads), capped: threads.length > maxThreads };
+}
+
 // Used for retries: the message is looked up again so the payload reflects it as it is now.
 export function findMessage(messageId: string): { message: GmailMessage; threadLabels: string[] } | null {
   try {

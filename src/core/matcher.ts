@@ -13,7 +13,8 @@ export function explainMismatch(message: IMessageSnapshot, rule: IRule, now: Dat
   if (!message.labels.some((candidate) => candidate.toLowerCase() === label)) {
     reasons.push(`not labeled "${rule.label}"`);
   }
-  if (message.direction === "outgoing" && !rule.includeOurReplies) {
+  // (updated) A tracked conversation includes the office's replies, so Track thread rules always take them.
+  if (message.direction === "outgoing" && !rule.includeOurReplies && !rule.trackThread) {
     reasons.push("sent from this mailbox (Include our replies is off)");
   }
   if (rule.fromContains !== null && !includesIgnoringCase(message.from, rule.fromContains)) {
@@ -31,6 +32,7 @@ export function explainMismatch(message: IMessageSnapshot, rule: IRule, now: Dat
   if (rule.withinHours !== null && now.getTime() - message.date.getTime() > rule.withinHours * hourInMs) {
     reasons.push(`older than ${rule.withinHours} hour(s)`);
   }
+  
   return reasons;
 }
 
