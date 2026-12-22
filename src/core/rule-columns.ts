@@ -22,4 +22,5 @@ export const ruleColumns = {
   // New columns go last, so Set up sheet can add them to an existing tab without moving any data.
   includeOurReplies: "Include our replies",
   archive: "Archive",
+  trackThread: "Track thread",
 } as const satisfies Record<RuleColumnKey, string>;

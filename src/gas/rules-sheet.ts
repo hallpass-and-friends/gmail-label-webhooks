@@ -52,6 +52,7 @@ function buildColumnValidations(): Map<string, GoogleAppsScript.Spreadsheet.Data
     [ruleColumns.markRead, checkbox],
     [ruleColumns.includeOurReplies, checkbox],
     [ruleColumns.archive, checkbox],
+    [ruleColumns.trackThread, checkbox],
     [ruleColumns.hasAttachment, dropdown(attachmentChoices)],
     [ruleColumns.includeBody, dropdown([...bodyInclusions])],
   ];

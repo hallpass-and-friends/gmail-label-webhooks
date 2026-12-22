@@ -159,6 +159,26 @@ describe("parseRules", () => {
     expect(errors[0]?.messages[0]).toContain(message);
   });
 
+  describe("Track thread", () => {
+    it("is off by default, and on when ticked with full-text bodies", () => {
+      expect(parseRules(factories.sheet({})).rules[0]?.trackThread).toBe(false);
+      expect(parseRules(factories.sheet({ trackThread: true, includeBody: "text" })).rules[0]?.trackThread).toBe(true);
+    });
+
+    it("needs Include body set to text", () => {
+      const { rules, errors } = parseRules(factories.sheet({ trackThread: true, includeBody: "snippet" }));
+
+      expect(rules).toEqual([]);
+      expect(errors[0]?.messages).toEqual(['Track thread needs Include body set to "text", so the timeline can show what each message said.']);
+    });
+
+    it("refuses conditions that would leave gaps in the conversation", () => {
+      const { errors } = parseRules(factories.sheet({ trackThread: true, includeBody: "text", fromContains: "board", withinHours: 24 }));
+
+      expect(errors[0]?.messages).toEqual(["Track thread follows the whole conversation, so From contains, Within hours can't be used on this rule."]);
+    });
+  });
+
   it("reads Archive, off by default", () => {
     expect(parseRules(factories.sheet({})).rules[0]?.archive).toBe(false);
     expect(parseRules(factories.sheet({ archive: true })).rules[0]?.archive).toBe(true);

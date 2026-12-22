@@ -135,7 +135,14 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
   const markRead = readBoolean(read("markRead"), "Mark read", messages) ?? false;
   const includeOurReplies = readBoolean(read("includeOurReplies"), "Include our replies", messages) ?? false;
   const archive = readBoolean(read("archive"), "Archive", messages) ?? false;
+  const trackThread = readBoolean(read("trackThread"), "Track thread", messages) ?? false;
   const withinHours = readPositiveNumber(read("withinHours"), "Within hours", messages);
+  const fromContains = cellValue.optionalText(read("fromContains"));
+  const bodyContains = cellValue.optionalText(read("bodyContains"));
+
+  if (trackThread) {
+    checkTrackingRule({ includeBody, fromContains, subjectPattern, bodyContains, hasAttachment, withinHours }, messages);
+  }
 
   if (messages.length > 0) {
     return { kind: "error", error: { rowNumber, ruleId: id || null, messages } };
@@ -147,9 +154,9 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
       id,
       enabled,
       label,
-      fromContains: cellValue.optionalText(read("fromContains")),
+      fromContains,
       subjectPattern,
-      bodyContains: cellValue.optionalText(read("bodyContains")),
+      bodyContains,      
       hasAttachment,
       withinHours,
       webhookUrl,
@@ -160,9 +167,33 @@ function parseRow(row: unknown[], index: ColumnIndex, rowNumber: number): RowRes
       markRead,
       includeOurReplies,
       archive,
+      trackThread,
       rowNumber,
     },
   };
+}
+
+// A tracked thread is captured whole, so conditions that pick out single messages would leave gaps in its
+// timeline; and the timeline is built from what each message said, so it needs the full text.
+function checkTrackingRule(
+  rule: Pick<IRule, "includeBody" | "fromContains" | "subjectPattern" | "bodyContains" | "hasAttachment" | "withinHours">,
+  messages: string[],
+): void {
+  if (rule.includeBody !== "text") {
+    messages.push('Track thread needs Include body set to "text", so the timeline can show what each message said.');
+  }
+
+  const conditions: [string, boolean][] = [
+    [ruleColumns.fromContains, rule.fromContains !== null],
+    [ruleColumns.subjectPattern, rule.subjectPattern !== null],
+    [ruleColumns.bodyContains, rule.bodyContains !== null],
+    [ruleColumns.hasAttachment, rule.hasAttachment !== null],
+    [ruleColumns.withinHours, rule.withinHours !== null],
+  ];
+  const used = conditions.filter(([, isSet]) => isSet).map(([name]) => name);
+  if (used.length > 0) {
+    messages.push(`Track thread follows the whole conversation, so ${used.join(", ")} can't be used on this rule.`);
+  }
 }
 
 // Set up sheet puts checkboxes down the whole tab, and an unchecked box reads as FALSE,

@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "jest",
+    "check": "npm run typecheck && npm test",
     "build": "node build.mjs",
     "push": "npm run typecheck && npm test && npm run build && clasp push",
     "push:template": "npm run typecheck && npm test && npm run build && clasp -P .clasp.template.json push"

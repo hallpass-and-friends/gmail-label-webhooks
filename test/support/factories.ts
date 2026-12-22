@@ -47,6 +47,7 @@ function rule(overrides: Partial<IRule> = {}): IRule {
     markRead: false,
     includeOurReplies: false, //ADDED
     archive: false,
+    trackThread: false,
     rowNumber: 2,
     ...overrides,
   };

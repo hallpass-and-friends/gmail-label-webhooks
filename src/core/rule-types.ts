@@ -21,6 +21,8 @@ export interface IRule {
   includeOurReplies: boolean;
   // Archives the thread after a successful delivery, unless a newer message has arrived in it since.
   archive: boolean;
+  // Treats every labeled thread as a whole conversation to follow: history first, then each new message.
+  trackThread: boolean;
   rowNumber: number;
 }
 
