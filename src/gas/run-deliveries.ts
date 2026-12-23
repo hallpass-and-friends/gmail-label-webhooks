@@ -1,6 +1,7 @@
 import {
   abandonDelivery,
   buildPayload,
+  buildUntrackPayload,
   buildWebhookRequest,
   isDue,
   isOwnMessage,
@@ -16,6 +17,7 @@ import {
   type IRule,
   type IRunSummary,
   type IWebhookRequest,
+  type WebhookPayload,
 } from "../core";
 import { pruneIfDue } from "./daily-pruning";
 import { readDeliveries, writeDeliveries } from "./deliveries-sheet";
@@ -23,6 +25,7 @@ import { findMessage, getOwnAddresses, listLabelMessages, toSnapshot } from "./g
 import { sendAll, signBody } from "./http-sender";
 import { readTracked, writeTracked } from "./tracked-sheet";
 import { runTrackingPass } from "./tracking-pass";
+import { runUntrackPass } from "./untrack-pass";
 import { appendLogEntries } from "./log-sheet";
 import { notifyFailures } from "./notifications";
 import { readRuleValues } from "./rules-sheet";
@@ -107,21 +110,31 @@ function runLocked(now: Date): IRunSummary {
   const trackedLoad = readTracked();
   summary.invalidTrackedRows = trackedLoad.invalidRows;
   const tracked = new Map(trackedLoad.threads.map((thread) => [trackedRows.key(thread.threadId, thread.ruleId), thread]));
-  if (trackingRules.length > 0 && !summary.stoppedEarly) {
-    const pass = runTrackingPass({
-      rules: trackingRules,
-      deliveries,
-      tracked,
-      snapshots,
-      ownAddresses,
-      deadline,
-      now,
-    });
+  // Skipped when the 48-hour pass already used up the time budget; the next run catches up.
+  const pass =
+    trackingRules.length > 0 && !summary.stoppedEarly
+      ? runTrackingPass({ rules: trackingRules, deliveries, tracked, snapshots, ownAddresses, deadline, now })
+      : null;
+  if (pass) {
     summary.newDeliveries += pass.newDeliveries;
     summary.missingLabels.push(...pass.missingLabels.filter((label) => !summary.missingLabels.includes(label)));
     summary.cappedLabels = pass.cappedLabels;
     summary.stoppedEarly = pass.stoppedEarly;
   }
+
+  // 1c. Untrack threads that lost their label, and drop rows whose rule is gone.
+  const untrack = runUntrackPass({
+    rules,
+    erroredRuleIds: new Set(errors.map((error) => error.ruleId)),
+    deliveries,
+    tracked,
+    seen: pass?.seen ?? new Set(),
+    missingLabels: pass?.missingLabels ?? [],
+    deadline,
+    now,
+  });
+  summary.untracked = untrack.untracked;
+  summary.stoppedEarly = summary.stoppedEarly || untrack.stoppedEarly;
 
   // Record new deliveries before sending: a crash mid-send then leaves a pending row to retry,
   // and the receiver's duplicate check covers the rare resend.
@@ -132,9 +145,10 @@ function runLocked(now: Date): IRunSummary {
   // 2. Send everything that is due (new deliveries and scheduled retries).
   const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
   const prepared: IPreparedSend[] = [];
-  const log: ILogEntry[] = [];
+  const log: ILogEntry[] = [...untrack.log];
   const logChange = (before: IDelivery, after: IDelivery): void => {
-    const entry = logEntries.fromTransition(before, after, snapshots.get(after.messageId)?.subject ?? null, after.updatedAt);
+    const subject = snapshots.get(after.messageId)?.subject ?? untrack.subjects.get(after.messageId) ?? null;
+    const entry = logEntries.fromTransition(before, after, subject, after.updatedAt);
     if (entry) {
       log.push(entry);
     }
@@ -203,19 +217,6 @@ function prepareSend(
     };
   }
 
-  let snapshot = snapshots.get(delivery.messageId);
-  if (!snapshot) {
-    const found = findMessage(delivery.messageId);
-    if (found === null) {
-      return {
-        kind: "abandoned",
-        delivery: abandonDelivery(delivery, "The email no longer exists.", now),
-      };
-    }
-    snapshot = toSnapshot(found.message, found.threadLabels, ownAddresses);
-    snapshots.set(delivery.messageId, snapshot);
-  }
-
   // {{NAME}} references in header values are filled from Script properties only now, at send time.
   const headers = propertyReferences.resolveHeaders(rule.headers, getSecret);
   if (headers.kind === "missing") {
@@ -231,13 +232,55 @@ function prepareSend(
     };
   }
 
-  const payload = buildPayload(snapshot, rule, delivery.attempts + 1, now, delivery.deliveryId);
+  const payload = buildDeliveryPayload(delivery, rule, snapshots, ownAddresses, now);
+  if (payload === null) {
+    return {
+      kind: "abandoned",
+      delivery: abandonDelivery(delivery, "The email no longer exists.", now),
+    };
+  }
   const request = buildWebhookRequest(payload, { ...rule, headers: headers.headers }, (body) => signBody(body, secret));
   return { kind: "ready", send: { delivery, rule, request } };
 }
 
+// Null when the email for a message delivery no longer exists.
+function buildDeliveryPayload(
+  delivery: IDelivery,
+  rule: IRule,
+  snapshots: Map<string, IMessageSnapshot>,
+  ownAddresses: readonly string[],
+  now: Date,
+): WebhookPayload | null {
+  const attempt = delivery.attempts + 1;
+  if (delivery.event === "untrack") {
+    // No email to read: the untrack names only the thread, which messageId holds for this event.
+    return buildUntrackPayload({ deliveryId: delivery.deliveryId, ruleId: rule.id, threadId: delivery.messageId }, attempt, now);
+  }
+  const snapshot = loadSnapshot(delivery.messageId, snapshots, ownAddresses);
+  return snapshot === null ? null : buildPayload(snapshot, rule, attempt, now, delivery.deliveryId);
+}
+
+// Reuses the snapshot from this run when there is one; otherwise looks the message up again.
+function loadSnapshot(messageId: string, snapshots: Map<string, IMessageSnapshot>, ownAddresses: readonly string[]): IMessageSnapshot | null {
+  const cached = snapshots.get(messageId);
+  if (cached) {
+    return cached;
+  }
+  const found = findMessage(messageId);
+  if (found === null) {
+    return null;
+  }
+  const snapshot = toSnapshot(found.message, found.threadLabels, ownAddresses);
+  snapshots.set(messageId, snapshot);
+  return snapshot;
+}
+
 // A failed label, mark-read or archive is logged, never allowed to undo a delivery that already succeeded.
 function applyAfterSuccess(delivery: IDelivery, rule: IRule): void {
+  // An untrack delivery's messageId is a thread ID; there is no message to label, mark or archive.
+  if (delivery.event !== "message") {
+    return;
+  }
   if (rule.afterSuccessLabel === null && !rule.markRead && !rule.archive) {
     return;
   }
@@ -304,6 +347,7 @@ function emptySummary(skipped: boolean): IRunSummary {
     invalidDeliveryRows: [],
     invalidTrackedRows: [],
     cappedLabels: [],
+    untracked: 0,
     ruleErrors: 0,
     stoppedEarly: false,
   };

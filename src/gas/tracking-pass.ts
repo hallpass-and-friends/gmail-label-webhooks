@@ -19,6 +19,8 @@ export interface ITrackingPassResult {
   missingLabels: string[];
   cappedLabels: string[];
   stoppedEarly: boolean;
+  // trackedRows keys of every thread this pass listed; the untrack pass checks the rest directly.
+  seen: Set<string>;
 }
 
 // Queues every message after each tracked thread's Caught up to, for enabled Track thread rules.
@@ -29,6 +31,7 @@ export function runTrackingPass(input: ITrackingPassInput): ITrackingPassResult 
     missingLabels: [],
     cappedLabels: [],
     stoppedEarly: false,
+    seen: new Set(),
   };
 
   for (const labelRules of groupByLabel(input.rules)) {
@@ -46,6 +49,9 @@ export function runTrackingPass(input: ITrackingPassInput): ITrackingPassResult 
       if (Date.now() > input.deadline) {
         result.stoppedEarly = true;
         return result;
+      }
+      for (const rule of labelRules) {
+        result.seen.add(trackedRows.key(thread.getId(), rule.id));
       }
       const finished = catchUpThread(thread, labelRules, input, result);
       if (!finished) {

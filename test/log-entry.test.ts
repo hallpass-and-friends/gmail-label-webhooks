@@ -1,4 +1,4 @@
-import { abandonDelivery, createDelivery, logEntries, logHeaders, recordAttempt, reviveDelivery, type IDelivery } from "../src/core";
+import { abandonDelivery, createDelivery, logEntries, logHeaders, recordAttempt, reviveDelivery, trackingPlan, type IDelivery } from "../src/core";
 
 const now = new Date("2026-12-04T16:00:00Z");
 
@@ -77,3 +77,15 @@ describe("logEntries.toRow", () => {
     expect(row[6]).toBe(`'=IMPORTDATA("https://evil.example")`);
   });
 });
+
+describe("logEntries.forTrackedThread", () => {
+  it("links to the thread and names it by subject, with no attempt or status", () => {
+    const thread = trackingPlan.start("t1", "track-board", "Roof bid", now);
+    const entry = logEntries.forTrackedThread("untracked", thread, 'Label "Track" was removed.', now);
+    const row = logEntries.toRow(entry);
+
+    expect(entry).toMatchObject({ event: "untracked", ruleId: "track-board", attempt: 0, statusCode: null });
+    expect(row[3]).toBe('=HYPERLINK("https://mail.google.com/mail/#all/t1", "Roof bid")');
+  });
+});
+

@@ -1,12 +1,13 @@
 import type { IDelivery } from "./delivery-state";
 import { asPlainText, hyperlinkFormula } from "./sheet-text";
+import type { ITrackedThread } from "./tracked-thread";
 
-export type LogEvent = "sent" | "retry scheduled" | "failed" | "abandoned" | "requeued";
-
+export type LogEvent = "sent" | "retry scheduled" | "failed" | "abandoned" | "requeued" | "untracked" | "tracking stopped";
 export interface ILogEntry {
   time: Date;
   event: LogEvent;
   ruleId: string;
+  // A message ID, or a thread ID for untracked and tracking stopped; Gmail's link works for both.
   messageId: string;
   // Null when the email couldn't be read (deleted, or not looked up for a requeue); the link then shows the ID.
   subject: string | null;
@@ -22,7 +23,23 @@ const detailLength = 500;
 export const logEntries = {
   fromTransition,
   toRow,
+  forTrackedThread,
 } as const;
+
+
+// Tracking changes aren't delivery attempts, so they have no attempt count or status code.
+function forTrackedThread(event: "untracked" | "tracking stopped", thread: ITrackedThread, detail: string, time: Date): ILogEntry {
+  return {
+    time,
+    event,
+    ruleId: thread.ruleId,
+    messageId: thread.threadId,
+    subject: thread.subject || null,
+    attempt: 0,
+    statusCode: null,
+    detail,
+  };
+}
 
 // Describes what happened to a delivery between two states; null when nothing worth logging changed.
 function fromTransition(before: IDelivery, after: IDelivery, subject: string | null, time: Date): ILogEntry | null {

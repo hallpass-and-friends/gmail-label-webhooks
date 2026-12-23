@@ -49,6 +49,23 @@ export function listLabelThreads(labelName: string, maxThreads: number): ILabelT
   return { found: true, threads: threads.slice(0, maxThreads), capped: threads.length > maxThreads };
 }
 
+export type ThreadLabelState = "labeled" | "unlabeled" | "gone";
+
+// Checks one thread directly; used for Tracked rows the label listing didn't include (it may be capped).
+export function threadLabelState(threadId: string, labelName: string): ThreadLabelState {
+  try {
+    const thread = GmailApp.getThreadById(threadId);
+    if (thread === null) {
+      return "gone";
+    }
+    const wanted = labelName.toLowerCase();
+    return thread.getLabels().some((label) => label.getName().toLowerCase() === wanted) ? "labeled" : "unlabeled";
+  } catch {
+    // Thrown when the thread was deleted or is no longer accessible.
+    return "gone";
+  }
+}
+
 // Used for retries: the message is looked up again so the payload reflects it as it is now.
 export function findMessage(messageId: string): { message: GmailMessage; threadLabels: string[] } | null {
   try {

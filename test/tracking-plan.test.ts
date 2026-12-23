@@ -1,4 +1,4 @@
-import { trackingPlan } from "../src/core";
+import { createDelivery, recordAttempt, trackingPlan } from "../src/core";
 import { factories } from "./support/factories";
 
 const now = new Date("2026-12-21T18:00:00Z");
@@ -71,5 +71,55 @@ describe("trackingPlan", () => {
 
     expect(plan.delivery).toBeNull();
     expect(plan.thread.caughtUpTo).toEqual(at("2026-12-01T09:00:00Z"));
+  });
+});
+
+describe("trackingPlan.rowAction", () => {
+  const noErrors = new Set<string | null>();
+
+  it("checks the thread for an enabled tracking rule and pauses a disabled one", () => {
+    expect(trackingPlan.rowAction(rule, "track-board", noErrors)).toBe("check");
+    expect(trackingPlan.rowAction({ ...rule, enabled: false }, "track-board", noErrors)).toBe("pause");
+  });
+
+  it("stops tracking when the rule is removed or no longer tracks threads", () => {
+    expect(trackingPlan.rowAction(undefined, "track-board", noErrors)).toBe("stop");
+    expect(trackingPlan.rowAction({ ...rule, trackThread: false }, "track-board", noErrors)).toBe("stop");
+  });
+
+  it("waits instead of stopping while the rule's row has errors", () => {
+    expect(trackingPlan.rowAction(undefined, "track-board", new Set(["track-board"]))).toBe("pause");
+    expect(trackingPlan.rowAction(undefined, "track-board", new Set([null]))).toBe("pause");
+  });
+});
+
+describe("untracking", () => {
+  const tracked = { ...trackingPlan.start("t1", "track-board", "Roof bid", now), caughtUpTo: at("2026-12-05T09:00:00Z") };
+
+  it("makes an untrack delivery that names the thread", () => {
+    const delivery = trackingPlan.untrackDelivery(tracked, now);
+
+    expect(delivery).toMatchObject({
+      deliveryId: `untrack:t1:track-board:${now.getTime()}`,
+      ruleId: "track-board",
+      messageId: "t1",
+      event: "untrack",
+      status: "pending",
+    });
+  });
+
+  it("finds only this round's unsent message deliveries", () => {
+    const unsent = createDelivery(trackingPlan.deliveryId("m4", "track-board", now), "track-board", "m4", now);
+    const sent = recordAttempt(createDelivery(trackingPlan.deliveryId("m3", "track-board", now), "track-board", "m3", now), {
+      statusCode: 200,
+      error: null,
+    }, now);
+    const earlierRound = createDelivery(trackingPlan.deliveryId("m4", "track-board", at("2026-11-01T00:00:00Z")), "track-board", "m4", now);
+    const ordinary = createDelivery("m4:track-board", "track-board", "m4", now);
+
+    expect(trackingPlan.isUnsentRoundDelivery(unsent, tracked)).toBe(true);
+    expect(trackingPlan.isUnsentRoundDelivery(sent, tracked)).toBe(false);
+    expect(trackingPlan.isUnsentRoundDelivery(earlierRound, tracked)).toBe(false);
+    expect(trackingPlan.isUnsentRoundDelivery(ordinary, tracked)).toBe(false);
   });
 });

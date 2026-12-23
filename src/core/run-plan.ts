@@ -29,6 +29,7 @@ export interface IRunSummary {
   invalidTrackedRows: number[];
   // Tracking labels with more threads than one run looks at; the oldest are not followed.
   cappedLabels: string[];
+  untracked: number;
   ruleErrors: number;
   stoppedEarly: boolean;
 }
@@ -44,6 +45,9 @@ export function formatRunSummary(summary: IRunSummary): string {
     `${summary.retrying} retrying`,
     `${summary.dead} failed`,
   ];
+  if (summary.untracked > 0) {
+    parts.push(`${summary.untracked} untracked`);
+  }
   if (summary.ownMessagesSkipped > 0) {
     parts.push(`${summary.ownMessagesSkipped} of your own message(s) skipped`);
   }

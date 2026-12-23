@@ -3,6 +3,7 @@ import { matchesRule } from "./matcher";
 import type { IMessageSnapshot } from "./message-types";
 import type { IRule } from "./rule-types";
 import type { ITrackedThread } from "./tracked-thread";
+import { createUntrackId } from "./webhook-payload";
 
 // Decisions for Track thread rules; the run supplies Gmail data and writes the results.
 export const trackingPlan = {
@@ -11,7 +12,16 @@ export const trackingPlan = {
   isAfterMark,
   deliveryId,
   planMessage,
+  rowAction,
+  untrackDelivery,
+  isUnsentRoundDelivery,
 } as const;
+
+// What to do with a Tracked row before checking Gmail:
+// "check": its rule is an enabled tracking rule, so look at the thread;
+// "pause": the rule is disabled (or its row has errors this run), so leave the row as it is;
+// "stop": the rule was removed or no longer tracks threads, so drop the row without an untrack.
+export type TrackedRowAction = "check" | "pause" | "stop";
 
 export interface ITrackedMessagePlan {
   delivery: IDelivery | null;
@@ -54,4 +64,32 @@ function planMessage(
   const delivery = matchesRule(message, rule, now) && !knownDeliveryIds.has(id) ? createDelivery(id, rule.id, message.id, now) : null;
 
   return { delivery, thread: { ...thread, caughtUpTo: message.date } };
+}
+
+// A rule ID that appears in this run's rule errors might just be mistyped for now, so its rows wait
+// instead of being dropped; unreadable rows with no ID make every unknown rule wait.
+function rowAction(rule: IRule | undefined, ruleId: string, erroredRuleIds: ReadonlySet<string | null>): TrackedRowAction {
+  if (rule === undefined) {
+    return erroredRuleIds.has(ruleId) || erroredRuleIds.has(null) ? "pause" : "stop";
+  }
+  if (!rule.trackThread) {
+    return "stop";
+  }
+  return rule.enabled ? "check" : "pause";
+}
+
+// The untrack delivery carries the thread ID where a message delivery carries the message ID.
+function untrackDelivery(thread: ITrackedThread, now: Date): IDelivery {
+  return createDelivery(createUntrackId(thread.threadId, thread.ruleId, now), thread.ruleId, thread.threadId, now, "untrack");
+}
+
+// Messages from this round of tracking that haven't been sent yet; after an untrack they would only
+// recreate the conversation the receiver was just told to forget, so the run drops them.
+function isUnsentRoundDelivery(delivery: IDelivery, thread: ITrackedThread): boolean {
+  return (
+    delivery.event === "message" &&
+    delivery.status === "pending" &&
+    delivery.ruleId === thread.ruleId &&
+    delivery.deliveryId === deliveryId(delivery.messageId, thread.ruleId, thread.trackingSince)
+  );
 }

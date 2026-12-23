@@ -31,4 +31,4 @@ export { splitAddressList } from "./address-list";
 export { trackedColumns, type TrackedColumnKey } from "./tracked-columns";
 export { trackedRows } from "./tracked-rows";
 export type { ITrackedThread } from "./tracked-thread";
-export { trackingPlan, type ITrackedMessagePlan } from "./tracking-plan";
+export { trackingPlan, type ITrackedMessagePlan, type TrackedRowAction } from "./tracking-plan";
